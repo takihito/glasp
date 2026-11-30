@@ -1,0 +1,142 @@
+name: glasp smoke test (run-function)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glasp-smoke-run-func
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    # GLASP_AUTH lives in the "smoke" environment, which only the main branch
+    # can use, so a workflow_dispatch run from another branch cannot read it.
+    environment: smoke
+    env:
+      # Dedicated Apps Script project for the run-function check, separate
+      # from GLASP_SMOKE_SCRIPT_ID. It must be linked to the GCP project of
+      # GLASP_CLIENT_ID, have the Apps Script API enabled there, declare
+      # "executionApi" in appsscript.json, and have an API Executable
+      # deployment. Keep it free of Google service calls so the token in
+      # GLASP_AUTH needs no extra (sensitive) scopes.
+      RUN_SCRIPT_ID: ${{ secrets.GLASP_SMOKE_RUN_SCRIPT_ID }}
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            script.googleapis.com:443
+            www.googleapis.com:443
+            oauth2.googleapis.com:443
+            azure.archive.ubuntu.com:80
+            archive.ubuntu.com:80
+            security.ubuntu.com:80
+            tuf-repo-cdn.sigstore.dev:443
+          # The three ubuntu.com entries above are for the Bullfrog step below:
+          # it unconditionally apt-get installs libnetfilter-queue-dev and
+          # nftables, which on GitHub-hosted runners resolves through the
+          # regional apt mirror over plain HTTP (port 80).
+          #
+          # tuf-repo-cdn.sigstore.dev is for the field-cage step's `cosign
+          # verify-blob` call below: cosign fetches the Sigstore TUF trusted
+          # root from there to verify the bundle format signature, even when
+          # verifying an already-downloaded bundle offline otherwise.
+
+      # Additional egress-monitoring layers, both in audit mode (log-only,
+      # never blocking): they observe the same traffic Harden Runner already
+      # allows/blocks above and give an independent second opinion on what
+      # this job actually calls out to.
+      - name: Bullfrog egress audit
+        uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
+        with:
+          egress-policy: audit
+
+      - name: field-cage egress audit
+        uses: takihito/field-cage@b43cc7fd609580579cf9f233dc654fa1119aa220 # v0.1.6
+        with:
+          version: v0.1.4
+          mode: audit
+
+      - name: Verify required secrets are configured
+        env:
+          _AUTH: ${{ secrets.GLASP_AUTH }}
+          _RUN_SCRIPT_ID: ${{ secrets.GLASP_SMOKE_RUN_SCRIPT_ID }}
+        run: |
+          if [ -z "$_AUTH" ]; then
+            echo "::error::GLASP_AUTH must be set as a repository secret."
+            exit 1
+          fi
+          if [ -z "$_RUN_SCRIPT_ID" ]; then
+            echo "::error::GLASP_SMOKE_RUN_SCRIPT_ID must be set as a repository secret."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install glasp
+        uses: ./
+        with:
+          auth: ${{ secrets.GLASP_AUTH }}
+          client-id: ${{ secrets.GLASP_CLIENT_ID }}
+          client-secret: ${{ secrets.GLASP_CLIENT_SECRET }}
+
+      - name: Prepare workspace
+        id: workspace
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d "${RUNNER_TEMP}/glasp-smoke-run.XXXXXX")"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: glasp clone
+        working-directory: ${{ steps.workspace.outputs.dir }}
+        run: glasp clone "$RUN_SCRIPT_ID"
+
+      # Write the smoke function with this run's ID baked in and push it, so
+      # the check below proves that run-function executes the code just pushed
+      # (dev mode) and that parameters round-trip.
+      - name: glasp push (smoke function)
+        working-directory: ${{ steps.workspace.outputs.dir }}
+        run: |
+          set -euo pipefail
+          cat > glasp_smoke_run.js <<EOF
+          function glaspSmokeEcho(value) {
+            return { ok: true, echo: value, build: "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" };
+          }
+          EOF
+          glasp push
+
+      - name: glasp run-function
+        working-directory: ${{ steps.workspace.outputs.dir }}
+        run: |
+          set -euo pipefail
+          expected_build="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          params="$(jq -cn --arg v "glasp-smoke" '[$v]')"
+          output="$(glasp run-function glaspSmokeEcho --params "$params")"
+          echo "$output"
+          # run-function currently prints the raw ExecutionResponse
+          # ({"@type": ..., "result": ...}); update this filter if the output
+          # format changes.
+          echo "$output" | jq -e --arg build "$expected_build" \
+            '.result.ok == true and .result.echo == "glasp-smoke" and .result.build == $build' > /dev/null
+
+      - name: field-cage audit report
+        if: always()
+        uses: takihito/field-cage/report@b43cc7fd609580579cf9f233dc654fa1119aa220 # v0.1.6
+        with:
+          version: v0.1.4
+          fail-on-deny: false

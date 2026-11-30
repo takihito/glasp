@@ -21,12 +21,6 @@ jobs:
     environment: smoke
     env:
       SCRIPT_ID: ${{ secrets.GLASP_SMOKE_SCRIPT_ID }}
-      # Dedicated Apps Script project for the run-function check. It must be
-      # linked to the GCP project of GLASP_CLIENT_ID, have the Apps Script API
-      # enabled there, declare "executionApi" in appsscript.json, and have an
-      # API Executable deployment. Keep it free of Google service calls so the
-      # token in GLASP_AUTH needs no extra (sensitive) scopes.
-      RUN_SCRIPT_ID: ${{ secrets.GLASP_SMOKE_RUN_SCRIPT_ID }}
     steps:
       - name: Harden the runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -73,7 +67,6 @@ jobs:
         env:
           _AUTH: ${{ secrets.GLASP_AUTH }}
           _SCRIPT_ID: ${{ secrets.GLASP_SMOKE_SCRIPT_ID }}
-          _RUN_SCRIPT_ID: ${{ secrets.GLASP_SMOKE_RUN_SCRIPT_ID }}
         run: |
           if [ -z "$_AUTH" ]; then
             echo "::error::GLASP_AUTH must be set as a repository secret."
@@ -81,10 +74,6 @@ jobs:
           fi
           if [ -z "$_SCRIPT_ID" ]; then
             echo "::error::GLASP_SMOKE_SCRIPT_ID must be set as a repository secret."
-            exit 1
-          fi
-          if [ -z "$_RUN_SCRIPT_ID" ]; then
-            echo "::error::GLASP_SMOKE_RUN_SCRIPT_ID must be set as a repository secret."
             exit 1
           fi
 
@@ -118,45 +107,6 @@ jobs:
       - name: glasp push
         working-directory: ${{ steps.workspace.outputs.dir }}
         run: glasp push
-
-      - name: Prepare run-function workspace
-        id: run_workspace
-        run: |
-          set -euo pipefail
-          dir="$(mktemp -d "${RUNNER_TEMP}/glasp-smoke-run.XXXXXX")"
-          echo "dir=$dir" >> "$GITHUB_OUTPUT"
-
-      - name: glasp clone (run-function project)
-        working-directory: ${{ steps.run_workspace.outputs.dir }}
-        run: glasp clone "$RUN_SCRIPT_ID"
-
-      # Write the smoke function with this run's ID baked in and push it, so
-      # the check below proves that run-function executes the code just pushed
-      # (dev mode) and that parameters round-trip.
-      - name: glasp push (smoke function)
-        working-directory: ${{ steps.run_workspace.outputs.dir }}
-        run: |
-          set -euo pipefail
-          cat > glasp_smoke_run.js <<EOF
-          function glaspSmokeEcho(value) {
-            return { ok: true, echo: value, build: "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" };
-          }
-          EOF
-          glasp push
-
-      - name: glasp run-function
-        working-directory: ${{ steps.run_workspace.outputs.dir }}
-        run: |
-          set -euo pipefail
-          expected_build="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          params="$(jq -cn --arg v "glasp-smoke" '[$v]')"
-          output="$(glasp run-function glaspSmokeEcho --params "$params")"
-          echo "$output"
-          # run-function currently prints the raw ExecutionResponse
-          # ({"@type": ..., "result": ...}); update this filter if the output
-          # format changes.
-          echo "$output" | jq -e --arg build "$expected_build" \
-            '.result.ok == true and .result.echo == "glasp-smoke" and .result.build == $build' > /dev/null
 
       - name: field-cage audit report
         if: always()
