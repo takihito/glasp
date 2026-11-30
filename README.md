@@ -275,7 +275,33 @@ glasp run-function myFunction     # 4.
 - The cached token in `.glasp/access.json` is ignored and a fresh login is always performed, so re-run it after changing `oauthScopes`.
 - It requires an existing project: without `.clasp.json` it fails without creating any files. It also fails if `appsscript.json` is missing or contains a non-`https://` scope; if `oauthScopes` is empty, glasp warns and logs in with the default scopes.
 - It cannot be combined with `--auth`.
-- The OAuth client must be allowed to request these scopes (consent screen / Google verification for sensitive scopes).
+- The OAuth client must be allowed to request these scopes. With glasp's embedded client, Google may block sensitive scopes such as `calendar` or `spreadsheets` ("This app is blocked"), because the client is not verified for them. In that case, use your own OAuth client (below).
+
+#### Running functions with your own OAuth client
+
+`run-function` calls the Apps Script API through the GCP project that owns the OAuth client, and the script must be linked to that same GCP project. In practice, you need your own OAuth client:
+
+1. Create a GCP project and enable the **Apps Script API** in it. Also turn on "Google Apps Script API" at https://script.google.com/home/usersettings.
+2. Configure the OAuth consent screen:
+   - Choose "External" (or "Internal" for Google Workspace) and keep it in "Testing", with your account added as a test user.
+   - Add glasp's scopes (`script.projects`, `script.deployments`, `drive.file`) and your project's `oauthScopes`.
+3. Create an OAuth client of type **Desktop app**.
+4. In the Apps Script editor, go to **Project Settings → Google Cloud Platform (GCP) Project** and change it to your GCP project number.
+5. Add `"executionApi": {"access": "MYSELF"}` to `appsscript.json`, push, and create a deployment of type **API Executable**.
+6. Log in and run with your client. Set the variables for every command, because a token can only be refreshed by the client that issued it:
+
+```bash
+export GLASP_CLIENT_ID='xxxx.apps.googleusercontent.com'
+read -rs GLASP_CLIENT_SECRET && export GLASP_CLIENT_SECRET
+glasp login --use-project-scopes
+glasp run-function myFunction
+```
+
+Notes:
+
+- The function's return value must be serializable (strings, numbers, booleans, arrays, plain objects). Returning an `HtmlOutput`, as `doGet` does, fails with `Unexpected execution result type: HTML_RESPONSE`.
+- `run-function` runs the most recently pushed code by default (dev mode).
+- Refresh tokens issued to apps in "Testing" status may expire after 7 days. Run `glasp login --use-project-scopes` again when that happens.
 
 ### Using `--auth` with `.clasprc.json`
 

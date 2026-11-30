@@ -92,6 +92,8 @@ glasp login --use-project-scopes
 GLASP_USE_PROJECT_SCOPES=1 glasp login
 ```
 
+Running functions usually requires your own OAuth client (`GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET`) whose GCP project is linked to the script. See the README section "Running functions with your own OAuth client".
+
 ### Reuse clasp credentials
 
 ```bash

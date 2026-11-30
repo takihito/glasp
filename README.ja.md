@@ -275,7 +275,33 @@ glasp run-function myFunction     # 4.
 - `.glasp/access.json` のキャッシュトークンは使用せず、常に新規ログインを行います。`oauthScopes` を変更したら再実行してください。
 - 既存のプロジェクトが前提です。`.clasp.json` がない場合はファイルを作らずにエラーになります。また、`appsscript.json` が存在しない場合や `https://` 以外のスコープが含まれる場合はエラーになります。`oauthScopes` が空の場合は警告を出してデフォルトスコープでログインします。
 - `--auth` とは併用できません。
-- 使用する OAuth クライアントがそれらのスコープを要求できる必要があります（同意画面の設定、機密性の高いスコープの Google 審査など）。
+- 使用する OAuth クライアントがそれらのスコープを要求できる必要があります。glasp の埋め込みクライアントは、機密性の高いスコープについて Google の審査を受けていません。そのため、`calendar` や `spreadsheets` などを要求すると「このアプリはブロックされます」と表示されることがあります。その場合は、以下の手順で自前の OAuth クライアントを使ってください。
+
+#### 自前の OAuth クライアントで関数を実行する
+
+`run-function` は、OAuth クライアントが属する GCP プロジェクトを経由して Apps Script API を呼び出します。スクリプトもその GCP プロジェクトに紐づいている必要があるため、実際には自前の OAuth クライアントが必要です：
+
+1. GCP プロジェクトを作成し、**Apps Script API** を有効にします。あわせて https://script.google.com/home/usersettings で「Google Apps Script API」をオンにします。
+2. OAuth 同意画面を設定します：
+   - ユーザーの種類は「外部」（Google Workspace なら「内部」も可）を選び、公開ステータスは「テスト」のまま、自分のアカウントをテストユーザーに追加します。
+   - スコープには、glasp のスコープ（`script.projects`、`script.deployments`、`drive.file`）とプロジェクトの `oauthScopes` を追加します。
+3. 種類「**デスクトップ アプリ**」の OAuth クライアントを作成します。
+4. Apps Script エディタの **プロジェクトの設定 → Google Cloud Platform（GCP）プロジェクト** で、作成した GCP プロジェクトの番号に変更します。
+5. `appsscript.json` に `"executionApi": {"access": "MYSELF"}` を追加して push し、種類「**API 実行可能ファイル**」でデプロイを作成します。
+6. 自前のクライアントでログインして実行します。トークンは発行したクライアントでしか更新できないため、環境変数は毎回のコマンドで指定してください：
+
+```bash
+export GLASP_CLIENT_ID='xxxx.apps.googleusercontent.com'
+read -rs GLASP_CLIENT_SECRET && export GLASP_CLIENT_SECRET
+glasp login --use-project-scopes
+glasp run-function myFunction
+```
+
+補足：
+
+- 関数の戻り値は、文字列、数値、真偽値、配列、単純なオブジェクトなど、シリアライズできる値である必要があります。`doGet` のように `HtmlOutput` を返すと、`Unexpected execution result type: HTML_RESPONSE` で失敗します。
+- `run-function` は、デフォルト（dev モード）では最後に push したコードを実行します。
+- 公開ステータスが「テスト」のアプリに発行されたリフレッシュトークンは、7 日で失効することがあります。その場合は `glasp login --use-project-scopes` を再実行してください。
 
 ### `--auth` で `.clasprc.json` を利用する
 
