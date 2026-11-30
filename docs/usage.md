@@ -81,6 +81,19 @@ GLASP_USE_PKCE=1 glasp login
 
 PKCE applies only to the interactive `glasp login` flow.
 
+### Project scopes
+
+`glasp run-function` needs a token with the scopes your script uses. Request the `oauthScopes` from `appsscript.json` at login (always performs a fresh login). `appsscript.json` must exist locally, so on a fresh setup run `glasp login` and `glasp clone <scriptId>` (or `glasp pull`) first:
+
+```bash
+glasp login --use-project-scopes
+
+# Or via environment variable
+GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
+Running functions usually requires your own OAuth client (`GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET`) whose GCP project is linked to the script. See the README section "Running functions with your own OAuth client".
+
 ### Reuse clasp credentials
 
 ```bash

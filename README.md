@@ -231,6 +231,8 @@ Auth tokens are stored at `.glasp/access.json` with `0600` permissions. Auth sou
 2. Project cache (`.glasp/access.json`)
 3. Interactive login flow
 
+The interactive login always asks Google to show the consent screen (`prompt=consent`) so that a refresh token is issued every time, even for scopes you granted before (e.g. after `glasp logout`, which only deletes the local cache).
+
 ### PKCE (Proof Key for Code Exchange)
 
 The interactive login flow optionally supports PKCE (RFC 7636) to harden the OAuth2 authorization code exchange against code interception attacks. PKCE is opt-in:
@@ -246,6 +248,60 @@ GLASP_USE_PKCE=1 glasp login
 glasp generates a cryptographic `code_verifier` per login, sends an `S256` `code_challenge` to Google, and provides the verifier at token exchange. The verifier itself is never logged or persisted. PKCE coexists with `client_secret`; existing credentials continue to work.
 
 PKCE applies only to the interactive `glasp login` flow.
+
+### Project scopes (`--use-project-scopes`)
+
+By default, `glasp login` requests only the scopes glasp itself needs (`script.projects`, `script.deployments`, `drive.file`). `glasp run-function` executes your script through the Apps Script API, which requires the token to also carry every scope the script uses; otherwise it fails with `ACCESS_TOKEN_SCOPE_INSUFFICIENT`.
+
+`--use-project-scopes` (equivalent to clasp's `login --use-project-scopes`) additionally requests the `oauthScopes` declared in `appsscript.json` under the project's `rootDir`:
+
+```bash
+glasp login --use-project-scopes
+glasp login --use-project-scopes --pkce
+
+# Or via environment variable
+GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
+`appsscript.json` is only available locally after `clone`/`pull`, which themselves need a login. On a fresh setup, log in twice:
+
+```bash
+glasp login                       # 1. default scopes (enough for clone/pull)
+glasp clone <scriptId>            # 2. fetches appsscript.json
+glasp login --use-project-scopes  # 3. adds the project's oauthScopes
+glasp run-function myFunction     # 4.
+```
+
+- The cached token in `.glasp/access.json` is ignored and a fresh login is always performed, so re-run it after changing `oauthScopes`.
+- It requires an existing project: without `.clasp.json` it fails without creating any files. It also fails if `appsscript.json` is missing or contains a non-`https://` scope; if `oauthScopes` is empty, glasp warns and logs in with the default scopes.
+- It cannot be combined with `--auth`.
+- The OAuth client must be allowed to request these scopes. With glasp's embedded client, Google may block sensitive scopes such as `calendar` or `spreadsheets` ("This app is blocked"), because the client is not verified for them. In that case, use your own OAuth client (below).
+
+#### Running functions with your own OAuth client
+
+`run-function` calls the Apps Script API through the GCP project that owns the OAuth client, and the script must be linked to that same GCP project. In practice, you need your own OAuth client:
+
+1. Create a GCP project and enable the **Apps Script API** in it. Also turn on "Google Apps Script API" at https://script.google.com/home/usersettings.
+2. Configure the OAuth consent screen:
+   - Choose "External" (or "Internal" for Google Workspace) and keep it in "Testing", with your account added as a test user.
+   - Add glasp's scopes (`script.projects`, `script.deployments`, `drive.file`) and your project's `oauthScopes`.
+3. Create an OAuth client of type **Desktop app**.
+4. In the Apps Script editor, go to **Project Settings → Google Cloud Platform (GCP) Project** and change it to your GCP project number.
+5. Add `"executionApi": {"access": "MYSELF"}` to `appsscript.json`, push, and create a deployment of type **API Executable**.
+6. Log in and run with your client. Set the variables for every command, because a token can only be refreshed by the client that issued it:
+
+```bash
+export GLASP_CLIENT_ID='xxxx.apps.googleusercontent.com'
+read -rs GLASP_CLIENT_SECRET && export GLASP_CLIENT_SECRET
+glasp login --use-project-scopes
+glasp run-function myFunction
+```
+
+Notes:
+
+- The function's return value must be serializable (strings, numbers, booleans, arrays, plain objects). Returning an `HtmlOutput`, as `doGet` does, fails with `Unexpected execution result type: HTML_RESPONSE`.
+- `run-function` runs the most recently pushed code by default (dev mode).
+- Refresh tokens issued to apps in "Testing" status may expire after 7 days. Run `glasp login --use-project-scopes` again when that happens.
 
 ### Using `--auth` with `.clasprc.json`
 
@@ -388,6 +444,7 @@ Endpoint reference:
 | --- | --- | --- |
 | `GLASP_DIR` | `-C`, `--dir` | Change to this directory before executing any command. |
 | `GLASP_USE_PKCE` | `--pkce` (on `login`) | Enable PKCE for the interactive OAuth login flow. Accepts `1`, `true`, etc. (parsed by kong). |
+| `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes` (on `login`) | Also request the `oauthScopes` from `appsscript.json` during login. |
 | `GLASP_AUTH` | `--auth` | Raw `.clasprc.json` content. Used by CI workflows where mounting a file is inconvenient. |
 | `GLASP_CLIENT_ID` | — | OAuth client ID. Overrides the value baked in at build time via `-ldflags`. |
 | `GLASP_CLIENT_SECRET` | — | OAuth client secret. Overrides the value baked in at build time via `-ldflags`. |

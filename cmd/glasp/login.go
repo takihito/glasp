@@ -1,19 +1,25 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/takihito/glasp/internal/auth"
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/syncer"
 )
 
 // LoginCmd represents the 'login' subcommand.
 type LoginCmd struct {
 	Auth string `help:"Path to .clasprc.json to import as login credentials."`
 	PKCE bool   `name:"pkce" env:"GLASP_USE_PKCE" help:"Enable PKCE (Proof Key for Code Exchange) for the interactive OAuth login flow."`
+
+	UseProjectScopes bool `name:"use-project-scopes" env:"GLASP_USE_PROJECT_SCOPES" help:"Also request the oauthScopes declared in the project's appsscript.json (needed by 'run-function'). Always performs a fresh login."`
 }
 
 // Run executes the login command.
@@ -22,6 +28,10 @@ type LoginCmd struct {
 // directory. Only when no project exists yet is an empty .clasp.json
 // created in the current directory.
 func (c *LoginCmd) Run(rc *runContext) error {
+	authPath := strings.TrimSpace(c.Auth)
+	if authPath != "" && c.UseProjectScopes {
+		return fmt.Errorf("login failed: --use-project-scopes cannot be combined with --auth")
+	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
@@ -29,6 +39,12 @@ func (c *LoginCmd) Run(rc *runContext) error {
 	projectRoot, err := config.FindProjectRoot()
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
+	}
+	if projectRoot == "" && c.UseProjectScopes {
+		// --use-project-scopes reads appsscript.json from an existing
+		// project; do not leave an empty .clasp.json behind when there is
+		// none.
+		return fmt.Errorf("login failed: --use-project-scopes requires an existing project (.clasp.json not found): run 'glasp login' and then 'glasp clone <scriptId>', then retry 'glasp login --use-project-scopes'")
 	}
 	if projectRoot == "" {
 		projectRoot = cwd
@@ -39,7 +55,6 @@ func (c *LoginCmd) Run(rc *runContext) error {
 		fmt.Fprintf(stderr, "Project root: %s\n", projectRoot)
 	}
 
-	authPath := strings.TrimSpace(c.Auth)
 	if authPath != "" {
 		cacheFile := filepath.Join(projectRoot, ".glasp", "access.json")
 		if err := auth.ImportAuthFile(authPath, cacheFile); err != nil {
@@ -53,12 +68,48 @@ func (c *LoginCmd) Run(rc *runContext) error {
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}
-	_, err = auth.LoginWithOptions(rc.Context(), oauthConfig, auth.LoginOptions{PKCE: c.PKCE})
+	opts := auth.LoginOptions{PKCE: c.PKCE}
+	if c.UseProjectScopes {
+		scopes, err := loadProjectScopes(projectRoot)
+		if err != nil {
+			return fmt.Errorf("login failed: %w", err)
+		}
+		if len(scopes) == 0 {
+			slog.Warn("appsscript.json declares no oauthScopes; logging in with default scopes only")
+		} else {
+			fmt.Fprintf(stdout, "Requesting %d project scope(s) from %s:\n", len(scopes), config.ManifestFileName)
+			for _, scope := range scopes {
+				fmt.Fprintf(stdout, "  %s\n", scope)
+			}
+		}
+		opts.ExtraScopes = scopes
+	}
+	_, err = auth.LoginWithOptions(rc.Context(), oauthConfig, opts)
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}
 	fmt.Fprintln(stdout, "Login successful.")
 	return nil
+}
+
+// loadProjectScopes reads oauthScopes from appsscript.json in the project's
+// content directory (projectRoot joined with rootDir from .clasp.json).
+func loadProjectScopes(projectRoot string) ([]string, error) {
+	cfg, err := config.LoadClaspConfig(projectRoot)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := syncer.ResolveContentDir(projectRoot, cfg.RootDir)
+	if err != nil {
+		return nil, err
+	}
+	scopes, err := config.LoadManifestScopes(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		// appsscript.json only exists locally after clone/pull, which need a
+		// login with the default scopes first. Point the user to that order.
+		return nil, fmt.Errorf("%w\n%s is fetched by clone/pull: run 'glasp login' and then 'glasp clone <scriptId>' (or 'glasp pull'), then retry 'glasp login --use-project-scopes'", err, config.ManifestFileName)
+	}
+	return scopes, err
 }
 
 // LogoutCmd represents the 'logout' subcommand.

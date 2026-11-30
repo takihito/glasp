@@ -231,6 +231,8 @@ glasp convert --ts-to-gas src/main.ts  # 特定のファイルを変換
 2. プロジェクトキャッシュ（`.glasp/access.json`）
 3. 対話型ログインフロー
 
+対話型ログインでは、毎回 Google の同意画面を表示させます（`prompt=consent`）。以前に許可したスコープでも（例: ローカルのキャッシュを削除するだけの `glasp logout` の後でも）、毎回リフレッシュトークンが発行されるようにするためです。
+
 ### PKCE（Proof Key for Code Exchange）
 
 対話型ログインフローは PKCE（RFC 7636）を任意で有効化できます。OAuth2 認可コード横取り攻撃への対策となります。デフォルトは無効、オプトインで有効化します：
@@ -246,6 +248,60 @@ GLASP_USE_PKCE=1 glasp login
 glasp はログイン毎に `code_verifier` を生成し、Google に `S256` `code_challenge` を送信、トークン交換時に verifier を提示します。verifier 自体はログや保存先に出力されません。`client_secret` との併用は可能で、既存の認証情報はそのまま動作します。
 
 PKCE が適用されるのは対話型 `glasp login` フローのみです。
+
+### プロジェクトのスコープ（`--use-project-scopes`）
+
+デフォルトの `glasp login` は glasp 自体に必要なスコープ（`script.projects`、`script.deployments`、`drive.file`）のみを要求します。`glasp run-function` は Apps Script API 経由でスクリプトを実行するため、スクリプトが使用するすべてのスコープをトークンが持っている必要があり、不足していると `ACCESS_TOKEN_SCOPE_INSUFFICIENT` で失敗します。
+
+`--use-project-scopes`（clasp の `login --use-project-scopes` 相当）を指定すると、プロジェクトの `rootDir` 配下の `appsscript.json` に宣言された `oauthScopes` も追加で要求します：
+
+```bash
+glasp login --use-project-scopes
+glasp login --use-project-scopes --pkce
+
+# 環境変数で有効化
+GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
+`appsscript.json` は `clone` / `pull` で取得するまでローカルに存在せず、`clone` / `pull` にはログインが必要です。初回は 2 回ログインします：
+
+```bash
+glasp login                       # 1. 標準スコープ（clone / pull にはこれで十分）
+glasp clone <scriptId>            # 2. appsscript.json を取得
+glasp login --use-project-scopes  # 3. プロジェクトの oauthScopes を追加
+glasp run-function myFunction     # 4.
+```
+
+- `.glasp/access.json` のキャッシュトークンは使用せず、常に新規ログインを行います。`oauthScopes` を変更したら再実行してください。
+- 既存のプロジェクトが前提です。`.clasp.json` がない場合はファイルを作らずにエラーになります。また、`appsscript.json` が存在しない場合や `https://` 以外のスコープが含まれる場合はエラーになります。`oauthScopes` が空の場合は警告を出してデフォルトスコープでログインします。
+- `--auth` とは併用できません。
+- 使用する OAuth クライアントがそれらのスコープを要求できる必要があります。glasp の埋め込みクライアントは、機密性の高いスコープについて Google の審査を受けていません。そのため、`calendar` や `spreadsheets` などを要求すると「このアプリはブロックされます」と表示されることがあります。その場合は、以下の手順で自前の OAuth クライアントを使ってください。
+
+#### 自前の OAuth クライアントで関数を実行する
+
+`run-function` は、OAuth クライアントが属する GCP プロジェクトを経由して Apps Script API を呼び出します。スクリプトもその GCP プロジェクトに紐づいている必要があるため、実際には自前の OAuth クライアントが必要です：
+
+1. GCP プロジェクトを作成し、**Apps Script API** を有効にします。あわせて https://script.google.com/home/usersettings で「Google Apps Script API」をオンにします。
+2. OAuth 同意画面を設定します：
+   - ユーザーの種類は「外部」（Google Workspace なら「内部」も可）を選び、公開ステータスは「テスト」のまま、自分のアカウントをテストユーザーに追加します。
+   - スコープには、glasp のスコープ（`script.projects`、`script.deployments`、`drive.file`）とプロジェクトの `oauthScopes` を追加します。
+3. 種類「**デスクトップ アプリ**」の OAuth クライアントを作成します。
+4. Apps Script エディタの **プロジェクトの設定 → Google Cloud Platform（GCP）プロジェクト** で、作成した GCP プロジェクトの番号に変更します。
+5. `appsscript.json` に `"executionApi": {"access": "MYSELF"}` を追加して push し、種類「**API 実行可能ファイル**」でデプロイを作成します。
+6. 自前のクライアントでログインして実行します。トークンは発行したクライアントでしか更新できないため、環境変数は毎回のコマンドで指定してください：
+
+```bash
+export GLASP_CLIENT_ID='xxxx.apps.googleusercontent.com'
+read -rs GLASP_CLIENT_SECRET && export GLASP_CLIENT_SECRET
+glasp login --use-project-scopes
+glasp run-function myFunction
+```
+
+補足：
+
+- 関数の戻り値は、文字列、数値、真偽値、配列、単純なオブジェクトなど、シリアライズできる値である必要があります。`doGet` のように `HtmlOutput` を返すと、`Unexpected execution result type: HTML_RESPONSE` で失敗します。
+- `run-function` は、デフォルト（dev モード）では最後に push したコードを実行します。
+- 公開ステータスが「テスト」のアプリに発行されたリフレッシュトークンは、7 日で失効することがあります。その場合は `glasp login --use-project-scopes` を再実行してください。
 
 ### `--auth` で `.clasprc.json` を利用する
 
@@ -388,6 +444,7 @@ steps:
 | --- | --- | --- |
 | `GLASP_DIR` | `-C`, `--dir` | コマンド実行前に指定ディレクトリへ移動します。 |
 | `GLASP_USE_PKCE` | `--pkce`（`login` 時） | 対話型 OAuth ログインで PKCE を有効化します。`1` / `true` 等を受理（kong が解析）。 |
+| `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes`（`login` 時） | ログイン時に `appsscript.json` の `oauthScopes` も要求します。 |
 | `GLASP_AUTH` | `--auth` | `.clasprc.json` の JSON 文字列をそのまま渡します。ファイルマウントが面倒な CI 環境向け。 |
 | `GLASP_CLIENT_ID` | — | OAuth クライアント ID。ビルド時に `-ldflags` で埋め込まれた値を上書きします。 |
 | `GLASP_CLIENT_SECRET` | — | OAuth クライアントシークレット。ビルド時の埋め込み値を上書きします。 |
