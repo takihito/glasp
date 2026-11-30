@@ -249,7 +249,7 @@ PKCE が適用されるのは対話型 `glasp login` フローのみです。
 
 ### プロジェクトのスコープ（`--use-project-scopes`）
 
-デフォルトの `glasp login` は glasp 自体に必要なスコープ（`script.projects`、`script.deployments`、`drive.file`）のみを要求します。`glasp run` は Apps Script API 経由でスクリプトを実行するため、スクリプトが使用するすべてのスコープをトークンが持っている必要があり、不足していると `ACCESS_TOKEN_SCOPE_INSUFFICIENT` で失敗します。
+デフォルトの `glasp login` は glasp 自体に必要なスコープ（`script.projects`、`script.deployments`、`drive.file`）のみを要求します。`glasp run-function` は Apps Script API 経由でスクリプトを実行するため、スクリプトが使用するすべてのスコープをトークンが持っている必要があり、不足していると `ACCESS_TOKEN_SCOPE_INSUFFICIENT` で失敗します。
 
 `--use-project-scopes`（clasp の `login --use-project-scopes` 相当）を指定すると、プロジェクトの `rootDir` 配下の `appsscript.json` に宣言された `oauthScopes` も追加で要求します：
 
@@ -259,6 +259,15 @@ glasp login --use-project-scopes --pkce
 
 # 環境変数で有効化
 GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
+`appsscript.json` は `clone` / `pull` で取得するまでローカルに存在せず、`clone` / `pull` にはログインが必要です。初回は 2 回ログインします：
+
+```bash
+glasp login                       # 1. 標準スコープ（clone / pull にはこれで十分）
+glasp clone <scriptId>            # 2. appsscript.json を取得
+glasp login --use-project-scopes  # 3. プロジェクトの oauthScopes を追加
+glasp run-function myFunction     # 4.
 ```
 
 - `.glasp/access.json` のキャッシュトークンは使用せず、常に新規ログインを行います。`oauthScopes` を変更したら再実行してください。

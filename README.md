@@ -249,7 +249,7 @@ PKCE applies only to the interactive `glasp login` flow.
 
 ### Project scopes (`--use-project-scopes`)
 
-By default, `glasp login` requests only the scopes glasp itself needs (`script.projects`, `script.deployments`, `drive.file`). `glasp run` executes your script through the Apps Script API, which requires the token to also carry every scope the script uses; otherwise it fails with `ACCESS_TOKEN_SCOPE_INSUFFICIENT`.
+By default, `glasp login` requests only the scopes glasp itself needs (`script.projects`, `script.deployments`, `drive.file`). `glasp run-function` executes your script through the Apps Script API, which requires the token to also carry every scope the script uses; otherwise it fails with `ACCESS_TOKEN_SCOPE_INSUFFICIENT`.
 
 `--use-project-scopes` (equivalent to clasp's `login --use-project-scopes`) additionally requests the `oauthScopes` declared in `appsscript.json` under the project's `rootDir`:
 
@@ -259,6 +259,15 @@ glasp login --use-project-scopes --pkce
 
 # Or via environment variable
 GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
+`appsscript.json` is only available locally after `clone`/`pull`, which themselves need a login. On a fresh setup, log in twice:
+
+```bash
+glasp login                       # 1. default scopes (enough for clone/pull)
+glasp clone <scriptId>            # 2. fetches appsscript.json
+glasp login --use-project-scopes  # 3. adds the project's oauthScopes
+glasp run-function myFunction     # 4.
 ```
 
 - The cached token in `.glasp/access.json` is ignored and a fresh login is always performed, so re-run it after changing `oauthScopes`.

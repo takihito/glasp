@@ -82,7 +82,7 @@ PKCE は `glasp login` フローにのみ適用されます。
 
 ### プロジェクトのスコープ
 
-`glasp run` にはスクリプトが使うスコープを持つトークンが必要です。ログイン時に `appsscript.json` の `oauthScopes` を要求します（常に新規ログインを行います）：
+`glasp run-function` にはスクリプトが使うスコープを持つトークンが必要です。ログイン時に `appsscript.json` の `oauthScopes` を要求します（常に新規ログインを行います）。`appsscript.json` がローカルに必要なため、初回は先に `glasp login` と `glasp clone <scriptId>`（または `glasp pull`）を実行してください：
 
 ```bash
 glasp login --use-project-scopes

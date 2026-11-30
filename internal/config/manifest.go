@@ -25,7 +25,9 @@ func LoadManifestScopes(dir string) ([]string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("%s not found in %s", ManifestFileName, dir)
+			// Wrap err so callers can detect the missing manifest with
+			// errors.Is(err, fs.ErrNotExist).
+			return nil, fmt.Errorf("%s not found in %s: %w", ManifestFileName, dir, err)
 		}
 		return nil, fmt.Errorf("failed to read %s: %w", path, err)
 	}

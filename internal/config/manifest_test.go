@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,6 +49,13 @@ func TestLoadManifestScopesNoScopes(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Fatalf("expected no scopes, got %v", got)
+	}
+}
+
+func TestLoadManifestScopesMissingIsNotExist(t *testing.T) {
+	_, err := LoadManifestScopes(t.TempDir())
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("expected error wrapping fs.ErrNotExist, got %v", err)
 	}
 }
 

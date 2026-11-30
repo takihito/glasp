@@ -83,7 +83,7 @@ PKCE applies only to the interactive `glasp login` flow.
 
 ### Project scopes
 
-`glasp run` needs a token with the scopes your script uses. Request the `oauthScopes` from `appsscript.json` at login (always performs a fresh login):
+`glasp run-function` needs a token with the scopes your script uses. Request the `oauthScopes` from `appsscript.json` at login (always performs a fresh login). `appsscript.json` must exist locally, so on a fresh setup run `glasp login` and `glasp clone <scriptId>` (or `glasp pull`) first:
 
 ```bash
 glasp login --use-project-scopes

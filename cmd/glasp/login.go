@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -17,7 +19,7 @@ type LoginCmd struct {
 	Auth string `help:"Path to .clasprc.json to import as login credentials."`
 	PKCE bool   `name:"pkce" env:"GLASP_USE_PKCE" help:"Enable PKCE (Proof Key for Code Exchange) for the interactive OAuth login flow."`
 
-	UseProjectScopes bool `name:"use-project-scopes" env:"GLASP_USE_PROJECT_SCOPES" help:"Also request the oauthScopes declared in the project's appsscript.json (needed by 'run'). Always performs a fresh login."`
+	UseProjectScopes bool `name:"use-project-scopes" env:"GLASP_USE_PROJECT_SCOPES" help:"Also request the oauthScopes declared in the project's appsscript.json (needed by 'run-function'). Always performs a fresh login."`
 }
 
 // Run executes the login command.
@@ -95,7 +97,13 @@ func loadProjectScopes(projectRoot string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return config.LoadManifestScopes(dir)
+	scopes, err := config.LoadManifestScopes(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		// appsscript.json only exists locally after clone/pull, which need a
+		// login with the default scopes first. Point the user to that order.
+		return nil, fmt.Errorf("%w\n%s is fetched by clone/pull: run 'glasp login' and then 'glasp clone <scriptId>' (or 'glasp pull'), then retry 'glasp login --use-project-scopes'", err, config.ManifestFileName)
+	}
+	return scopes, err
 }
 
 // LogoutCmd represents the 'logout' subcommand.

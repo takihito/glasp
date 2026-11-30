@@ -119,7 +119,13 @@ func TestLoadProjectScopesMissingManifest(t *testing.T) {
 	if err := config.SaveClaspConfig(root, &config.ClaspConfig{ScriptID: "script-id"}); err != nil {
 		t.Fatalf("SaveClaspConfig failed: %v", err)
 	}
-	if _, err := loadProjectScopes(root); err == nil || !strings.Contains(err.Error(), "appsscript.json not found") {
+	_, err := loadProjectScopes(root)
+	if err == nil || !strings.Contains(err.Error(), "appsscript.json not found") {
 		t.Fatalf("expected missing manifest error, got %v", err)
+	}
+	for _, hint := range []string{"glasp login", "glasp clone <scriptId>", "glasp pull", "glasp login --use-project-scopes"} {
+		if !strings.Contains(err.Error(), hint) {
+			t.Fatalf("expected hint %q in error, got %v", hint, err)
+		}
 	}
 }
