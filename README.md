@@ -231,6 +231,8 @@ Auth tokens are stored at `.glasp/access.json` with `0600` permissions. Auth sou
 2. Project cache (`.glasp/access.json`)
 3. Interactive login flow
 
+The interactive login always asks Google to show the consent screen (`prompt=consent`) so that a refresh token is issued every time, even for scopes you granted before (e.g. after `glasp logout`, which only deletes the local cache).
+
 ### PKCE (Proof Key for Code Exchange)
 
 The interactive login flow optionally supports PKCE (RFC 7636) to harden the OAuth2 authorization code exchange against code interception attacks. PKCE is opt-in:

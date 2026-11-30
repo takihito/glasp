@@ -231,6 +231,8 @@ glasp convert --ts-to-gas src/main.ts  # 特定のファイルを変換
 2. プロジェクトキャッシュ（`.glasp/access.json`）
 3. 対話型ログインフロー
 
+対話型ログインでは、毎回 Google の同意画面を表示させます（`prompt=consent`）。以前に許可したスコープでも（例: ローカルのキャッシュを削除するだけの `glasp logout` の後でも）、毎回リフレッシュトークンが発行されるようにするためです。
+
 ### PKCE（Proof Key for Code Exchange）
 
 対話型ログインフローは PKCE（RFC 7636）を任意で有効化できます。OAuth2 認可コード横取り攻撃への対策となります。デフォルトは無効、オプトインで有効化します：

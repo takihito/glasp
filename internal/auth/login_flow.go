@@ -226,7 +226,13 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 	}
 	state := &oauthState{token: stateToken}
 	var pkceVerifier string
-	authCodeOpts := []oauth2.AuthCodeOption{oauth2.AccessTypeOffline}
+	// prompt=consent (ApprovalForce) makes Google show the consent screen and
+	// issue a refresh token every time. Without it, Google may skip consent
+	// for scopes the user already granted (e.g. after `glasp logout`, which
+	// only deletes the local cache, or when repeating
+	// `login --use-project-scopes`) and omit refresh_token, leaving a cache
+	// that stops working once the access token expires.
+	authCodeOpts := []oauth2.AuthCodeOption{oauth2.AccessTypeOffline, oauth2.ApprovalForce}
 	if pkce {
 		pkceVerifier = oauth2.GenerateVerifier()
 		authCodeOpts = append(authCodeOpts, oauth2.S256ChallengeOption(pkceVerifier))
@@ -270,6 +276,13 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 	token, err := config.Exchange(ctx, result.code, exchangeOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to exchange authorization code: %w", err)
+	}
+
+	if strings.TrimSpace(token.RefreshToken) == "" {
+		// Should not happen with prompt=consent, but keep the user informed:
+		// without a refresh token the cached credentials expire with the
+		// access token.
+		slog.Warn("no refresh token was returned; the saved credentials will stop working when the access token expires. Revoke glasp's access in your Google Account settings and run 'glasp login' again")
 	}
 
 	// Save the token
