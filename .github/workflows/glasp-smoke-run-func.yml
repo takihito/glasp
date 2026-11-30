@@ -22,7 +22,7 @@ jobs:
     env:
       # Dedicated Apps Script project for the run-function check, separate
       # from GLASP_SMOKE_SCRIPT_ID. It must be linked to the GCP project of
-      # GLASP_CLIENT_ID, have the Apps Script API enabled there, declare
+      # GLASP_RUN_CLIENT_ID, have the Apps Script API enabled there, declare
       # "executionApi" in appsscript.json, and have an API Executable
       # deployment. Keep it free of Google service calls so the token in
       # GLASP_AUTH needs no extra (sensitive) scopes.
@@ -73,6 +73,8 @@ jobs:
         env:
           _AUTH: ${{ secrets.GLASP_AUTH }}
           _RUN_SCRIPT_ID: ${{ secrets.GLASP_SMOKE_RUN_SCRIPT_ID }}
+          _RUN_CLIENT_ID: ${{ secrets.GLASP_RUN_CLIENT_ID }}
+          _RUN_CLIENT_SECRET: ${{ secrets.GLASP_RUN_CLIENT_SECRET }}
         run: |
           if [ -z "$_AUTH" ]; then
             echo "::error::GLASP_AUTH must be set as a repository secret."
@@ -80,6 +82,10 @@ jobs:
           fi
           if [ -z "$_RUN_SCRIPT_ID" ]; then
             echo "::error::GLASP_SMOKE_RUN_SCRIPT_ID must be set as a repository secret."
+            exit 1
+          fi
+          if [ -z "$_RUN_CLIENT_ID" ] || [ -z "$_RUN_CLIENT_SECRET" ]; then
+            echo "::error::GLASP_RUN_CLIENT_ID and GLASP_RUN_CLIENT_SECRET must be set as repository secrets."
             exit 1
           fi
 
@@ -92,8 +98,12 @@ jobs:
         uses: ./
         with:
           auth: ${{ secrets.GLASP_AUTH }}
-          client-id: ${{ secrets.GLASP_CLIENT_ID }}
-          client-secret: ${{ secrets.GLASP_CLIENT_SECRET }}
+          # A dedicated OAuth client for the run-function check. Its GCP project
+          # is the one the run-function script must be linked to. The action
+          # still exports them as GLASP_CLIENT_ID / GLASP_CLIENT_SECRET, which
+          # is what glasp reads.
+          client-id: ${{ secrets.GLASP_RUN_CLIENT_ID }}
+          client-secret: ${{ secrets.GLASP_RUN_CLIENT_SECRET }}
 
       - name: Prepare workspace
         id: workspace
