@@ -271,7 +271,7 @@ glasp run-function myFunction     # 4.
 ```
 
 - The cached token in `.glasp/access.json` is ignored and a fresh login is always performed, so re-run it after changing `oauthScopes`.
-- It fails if `appsscript.json` is missing or contains a non-`https://` scope; if `oauthScopes` is empty, glasp warns and logs in with the default scopes.
+- It requires an existing project: without `.clasp.json` it fails without creating any files. It also fails if `appsscript.json` is missing or contains a non-`https://` scope; if `oauthScopes` is empty, glasp warns and logs in with the default scopes.
 - It cannot be combined with `--auth`.
 - The OAuth client must be allowed to request these scopes (consent screen / Google verification for sensitive scopes).
 

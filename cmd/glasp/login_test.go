@@ -129,3 +129,21 @@ func TestLoadProjectScopesMissingManifest(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginCommandUseProjectScopesWithoutProjectCreatesNothing(t *testing.T) {
+	root := useTempDir(t)
+
+	cmd := LoginCmd{UseProjectScopes: true}
+	err := cmd.Run(nil)
+	if err == nil || !strings.Contains(err.Error(), "requires an existing project") {
+		t.Fatalf("expected missing project error, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "glasp clone <scriptId>") {
+		t.Fatalf("expected clone hint in error, got %v", err)
+	}
+	for _, name := range []string{".clasp.json", ".glasp", ".claspignore"} {
+		if _, statErr := os.Stat(filepath.Join(root, name)); !os.IsNotExist(statErr) {
+			t.Fatalf("expected %s not to be created, stat err=%v", name, statErr)
+		}
+	}
+}

@@ -28,6 +28,10 @@ type LoginCmd struct {
 // directory. Only when no project exists yet is an empty .clasp.json
 // created in the current directory.
 func (c *LoginCmd) Run(rc *runContext) error {
+	authPath := strings.TrimSpace(c.Auth)
+	if authPath != "" && c.UseProjectScopes {
+		return fmt.Errorf("login failed: --use-project-scopes cannot be combined with --auth")
+	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
@@ -35,6 +39,12 @@ func (c *LoginCmd) Run(rc *runContext) error {
 	projectRoot, err := config.FindProjectRoot()
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
+	}
+	if projectRoot == "" && c.UseProjectScopes {
+		// --use-project-scopes reads appsscript.json from an existing
+		// project; do not leave an empty .clasp.json behind when there is
+		// none.
+		return fmt.Errorf("login failed: --use-project-scopes requires an existing project (.clasp.json not found): run 'glasp login' and then 'glasp clone <scriptId>', then retry 'glasp login --use-project-scopes'")
 	}
 	if projectRoot == "" {
 		projectRoot = cwd
@@ -45,10 +55,6 @@ func (c *LoginCmd) Run(rc *runContext) error {
 		fmt.Fprintf(stderr, "Project root: %s\n", projectRoot)
 	}
 
-	authPath := strings.TrimSpace(c.Auth)
-	if authPath != "" && c.UseProjectScopes {
-		return fmt.Errorf("login failed: --use-project-scopes cannot be combined with --auth")
-	}
 	if authPath != "" {
 		cacheFile := filepath.Join(projectRoot, ".glasp", "access.json")
 		if err := auth.ImportAuthFile(authPath, cacheFile); err != nil {
