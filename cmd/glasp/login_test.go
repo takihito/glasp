@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/takihito/glasp/internal/config"
@@ -63,5 +64,62 @@ func TestLoginCommandWithAuthCreatesConfigWhenNoProject(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, ".glasp", "access.json")); err != nil {
 		t.Fatalf("expected token cache under current directory: %v", err)
+	}
+}
+
+func TestLoginCommandUseProjectScopesRejectsAuth(t *testing.T) {
+	root := useTempDir(t)
+	authPath := writeAuthFixture(t, root)
+
+	cmd := LoginCmd{Auth: authPath, UseProjectScopes: true}
+	err := cmd.Run(nil)
+	if err == nil || !strings.Contains(err.Error(), "--use-project-scopes cannot be combined with --auth") {
+		t.Fatalf("expected combination error, got %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(root, ".glasp", "access.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected no token cache written, stat err=%v", statErr)
+	}
+}
+
+func TestLoadProjectScopesUsesRootDir(t *testing.T) {
+	root := useTempDir(t)
+	if err := config.SaveClaspConfig(root, &config.ClaspConfig{ScriptID: "script-id", RootDir: "src"}); err != nil {
+		t.Fatalf("SaveClaspConfig failed: %v", err)
+	}
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0755); err != nil {
+		t.Fatalf("mkdir failed: %v", err)
+	}
+	manifest := `{"oauthScopes": ["https://www.googleapis.com/auth/spreadsheets"]}`
+	if err := os.WriteFile(filepath.Join(src, "appsscript.json"), []byte(manifest), 0644); err != nil {
+		t.Fatalf("write manifest failed: %v", err)
+	}
+
+	scopes, err := loadProjectScopes(root)
+	if err != nil {
+		t.Fatalf("loadProjectScopes failed: %v", err)
+	}
+	if len(scopes) != 1 || scopes[0] != "https://www.googleapis.com/auth/spreadsheets" {
+		t.Fatalf("unexpected scopes: %v", scopes)
+	}
+}
+
+func TestLoadProjectScopesRejectsRootDirOutsideProject(t *testing.T) {
+	root := useTempDir(t)
+	if err := config.SaveClaspConfig(root, &config.ClaspConfig{ScriptID: "script-id", RootDir: "../outside"}); err != nil {
+		t.Fatalf("SaveClaspConfig failed: %v", err)
+	}
+	if _, err := loadProjectScopes(root); err == nil || !strings.Contains(err.Error(), "outside the project root") {
+		t.Fatalf("expected outside-project error, got %v", err)
+	}
+}
+
+func TestLoadProjectScopesMissingManifest(t *testing.T) {
+	root := useTempDir(t)
+	if err := config.SaveClaspConfig(root, &config.ClaspConfig{ScriptID: "script-id"}); err != nil {
+		t.Fatalf("SaveClaspConfig failed: %v", err)
+	}
+	if _, err := loadProjectScopes(root); err == nil || !strings.Contains(err.Error(), "appsscript.json not found") {
+		t.Fatalf("expected missing manifest error, got %v", err)
 	}
 }

@@ -2,18 +2,22 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/takihito/glasp/internal/auth"
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/syncer"
 )
 
 // LoginCmd represents the 'login' subcommand.
 type LoginCmd struct {
 	Auth string `help:"Path to .clasprc.json to import as login credentials."`
 	PKCE bool   `name:"pkce" env:"GLASP_USE_PKCE" help:"Enable PKCE (Proof Key for Code Exchange) for the interactive OAuth login flow."`
+
+	UseProjectScopes bool `name:"use-project-scopes" env:"GLASP_USE_PROJECT_SCOPES" help:"Also request the oauthScopes declared in the project's appsscript.json (needed by 'run'). Always performs a fresh login."`
 }
 
 // Run executes the login command.
@@ -40,6 +44,9 @@ func (c *LoginCmd) Run(rc *runContext) error {
 	}
 
 	authPath := strings.TrimSpace(c.Auth)
+	if authPath != "" && c.UseProjectScopes {
+		return fmt.Errorf("login failed: --use-project-scopes cannot be combined with --auth")
+	}
 	if authPath != "" {
 		cacheFile := filepath.Join(projectRoot, ".glasp", "access.json")
 		if err := auth.ImportAuthFile(authPath, cacheFile); err != nil {
@@ -53,12 +60,42 @@ func (c *LoginCmd) Run(rc *runContext) error {
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}
-	_, err = auth.LoginWithOptions(rc.Context(), oauthConfig, auth.LoginOptions{PKCE: c.PKCE})
+	opts := auth.LoginOptions{PKCE: c.PKCE}
+	if c.UseProjectScopes {
+		scopes, err := loadProjectScopes(projectRoot)
+		if err != nil {
+			return fmt.Errorf("login failed: %w", err)
+		}
+		if len(scopes) == 0 {
+			slog.Warn("appsscript.json declares no oauthScopes; logging in with default scopes only")
+		} else {
+			fmt.Fprintf(stdout, "Requesting %d project scope(s) from %s:\n", len(scopes), config.ManifestFileName)
+			for _, scope := range scopes {
+				fmt.Fprintf(stdout, "  %s\n", scope)
+			}
+		}
+		opts.ExtraScopes = scopes
+	}
+	_, err = auth.LoginWithOptions(rc.Context(), oauthConfig, opts)
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}
 	fmt.Fprintln(stdout, "Login successful.")
 	return nil
+}
+
+// loadProjectScopes reads oauthScopes from appsscript.json in the project's
+// content directory (projectRoot joined with rootDir from .clasp.json).
+func loadProjectScopes(projectRoot string) ([]string, error) {
+	cfg, err := config.LoadClaspConfig(projectRoot)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := syncer.ResolveContentDir(projectRoot, cfg.RootDir)
+	if err != nil {
+		return nil, err
+	}
+	return config.LoadManifestScopes(dir)
 }
 
 // LogoutCmd represents the 'logout' subcommand.

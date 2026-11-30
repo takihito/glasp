@@ -247,6 +247,25 @@ glasp はログイン毎に `code_verifier` を生成し、Google に `S256` `co
 
 PKCE が適用されるのは対話型 `glasp login` フローのみです。
 
+### プロジェクトのスコープ（`--use-project-scopes`）
+
+デフォルトの `glasp login` は glasp 自体に必要なスコープ（`script.projects`、`script.deployments`、`drive.file`）のみを要求します。`glasp run` は Apps Script API 経由でスクリプトを実行するため、スクリプトが使用するすべてのスコープをトークンが持っている必要があり、不足していると `ACCESS_TOKEN_SCOPE_INSUFFICIENT` で失敗します。
+
+`--use-project-scopes`（clasp の `login --use-project-scopes` 相当）を指定すると、プロジェクトの `rootDir` 配下の `appsscript.json` に宣言された `oauthScopes` も追加で要求します：
+
+```bash
+glasp login --use-project-scopes
+glasp login --use-project-scopes --pkce
+
+# 環境変数で有効化
+GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
+- `.glasp/access.json` のキャッシュトークンは使用せず、常に新規ログインを行います。`oauthScopes` を変更したら再実行してください。
+- `appsscript.json` が存在しない場合や `https://` 以外のスコープが含まれる場合はエラーになります。`oauthScopes` が空の場合は警告を出してデフォルトスコープでログインします。
+- `--auth` とは併用できません。
+- 使用する OAuth クライアントがそれらのスコープを要求できる必要があります（同意画面の設定、機密性の高いスコープの Google 審査など）。
+
 ### `--auth` で `.clasprc.json` を利用する
 
 すでに clasp を使っている場合、`~/.clasprc.json` に OAuth 認証情報が保存されています。`--auth` オプションを使えば、このファイルを glasp でそのまま再利用できます。**対話型ログインフローは不要です。**
@@ -388,6 +407,7 @@ steps:
 | --- | --- | --- |
 | `GLASP_DIR` | `-C`, `--dir` | コマンド実行前に指定ディレクトリへ移動します。 |
 | `GLASP_USE_PKCE` | `--pkce`（`login` 時） | 対話型 OAuth ログインで PKCE を有効化します。`1` / `true` 等を受理（kong が解析）。 |
+| `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes`（`login` 時） | ログイン時に `appsscript.json` の `oauthScopes` も要求します。 |
 | `GLASP_AUTH` | `--auth` | `.clasprc.json` の JSON 文字列をそのまま渡します。ファイルマウントが面倒な CI 環境向け。 |
 | `GLASP_CLIENT_ID` | — | OAuth クライアント ID。ビルド時に `-ldflags` で埋め込まれた値を上書きします。 |
 | `GLASP_CLIENT_SECRET` | — | OAuth クライアントシークレット。ビルド時の埋め込み値を上書きします。 |

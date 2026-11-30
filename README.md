@@ -247,6 +247,25 @@ glasp generates a cryptographic `code_verifier` per login, sends an `S256` `code
 
 PKCE applies only to the interactive `glasp login` flow.
 
+### Project scopes (`--use-project-scopes`)
+
+By default, `glasp login` requests only the scopes glasp itself needs (`script.projects`, `script.deployments`, `drive.file`). `glasp run` executes your script through the Apps Script API, which requires the token to also carry every scope the script uses; otherwise it fails with `ACCESS_TOKEN_SCOPE_INSUFFICIENT`.
+
+`--use-project-scopes` (equivalent to clasp's `login --use-project-scopes`) additionally requests the `oauthScopes` declared in `appsscript.json` under the project's `rootDir`:
+
+```bash
+glasp login --use-project-scopes
+glasp login --use-project-scopes --pkce
+
+# Or via environment variable
+GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
+- The cached token in `.glasp/access.json` is ignored and a fresh login is always performed, so re-run it after changing `oauthScopes`.
+- It fails if `appsscript.json` is missing or contains a non-`https://` scope; if `oauthScopes` is empty, glasp warns and logs in with the default scopes.
+- It cannot be combined with `--auth`.
+- The OAuth client must be allowed to request these scopes (consent screen / Google verification for sensitive scopes).
+
 ### Using `--auth` with `.clasprc.json`
 
 If you already use clasp, you likely have a `~/.clasprc.json` file containing your OAuth credentials. The `--auth` option lets you reuse this file directly with glasp — **no need to go through the interactive login flow**.
@@ -388,6 +407,7 @@ Endpoint reference:
 | --- | --- | --- |
 | `GLASP_DIR` | `-C`, `--dir` | Change to this directory before executing any command. |
 | `GLASP_USE_PKCE` | `--pkce` (on `login`) | Enable PKCE for the interactive OAuth login flow. Accepts `1`, `true`, etc. (parsed by kong). |
+| `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes` (on `login`) | Also request the `oauthScopes` from `appsscript.json` during login. |
 | `GLASP_AUTH` | `--auth` | Raw `.clasprc.json` content. Used by CI workflows where mounting a file is inconvenient. |
 | `GLASP_CLIENT_ID` | — | OAuth client ID. Overrides the value baked in at build time via `-ldflags`. |
 | `GLASP_CLIENT_SECRET` | — | OAuth client secret. Overrides the value baked in at build time via `-ldflags`. |

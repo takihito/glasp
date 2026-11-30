@@ -599,6 +599,14 @@ func validateRelPath(raw string) bool {
 	return true
 }
 
+// ResolveContentDir returns the directory holding the project's script files
+// (projectRoot joined with rootDir from .clasp.json). It applies the same
+// traversal guard as push/pull, rejecting a rootDir that resolves outside
+// projectRoot.
+func ResolveContentDir(projectRoot, rootDir string) (string, error) {
+	return contentDir(Options{ProjectRoot: projectRoot, RootDir: rootDir})
+}
+
 func contentDir(opts Options) (string, error) {
 	if opts.ProjectRoot == "" {
 		return "", fmt.Errorf("project root is empty")

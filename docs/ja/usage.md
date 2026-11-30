@@ -80,6 +80,17 @@ GLASP_USE_PKCE=1 glasp login
 
 PKCE は `glasp login` フローにのみ適用されます。
 
+### プロジェクトのスコープ
+
+`glasp run` にはスクリプトが使うスコープを持つトークンが必要です。ログイン時に `appsscript.json` の `oauthScopes` を要求します（常に新規ログインを行います）：
+
+```bash
+glasp login --use-project-scopes
+
+# または環境変数で有効化
+GLASP_USE_PROJECT_SCOPES=1 glasp login
+```
+
 ### clasp の認証情報を再利用
 
 ```bash

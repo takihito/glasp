@@ -66,6 +66,11 @@ func (s *oauthState) validate(incoming string) error {
 type LoginOptions struct {
 	// PKCE enables PKCE (Proof Key for Code Exchange) for the OAuth code exchange.
 	PKCE bool
+	// ExtraScopes are requested in addition to the config's default scopes
+	// (e.g. the oauthScopes declared in appsscript.json). When non-empty the
+	// cached token is ignored and the full OAuth flow always runs, because a
+	// previously cached token would not carry the additional scopes.
+	ExtraScopes []string
 }
 
 // Login performs the OAuth2 login flow using the project-local token cache.
@@ -79,7 +84,7 @@ func LoginWithOptions(ctx context.Context, config *oauth2.Config, opts LoginOpti
 	if err != nil {
 		return nil, fmt.Errorf("failed to get token cache file path: %w", err)
 	}
-	return loginWithCachePath(ctx, config, cacheFile, opts.PKCE)
+	return loginWithCachePath(ctx, config, cacheFile, opts)
 }
 
 // LoginWithCachePath performs the OAuth2 login flow using an explicit cache file path.
@@ -87,7 +92,7 @@ func LoginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 	if strings.TrimSpace(cacheFile) == "" {
 		return nil, fmt.Errorf("token cache file path is required")
 	}
-	return loginWithCachePath(ctx, config, cacheFile, false)
+	return loginWithCachePath(ctx, config, cacheFile, LoginOptions{})
 }
 
 // clientFromCachedToken tries to build a client from the cached token,
@@ -173,8 +178,32 @@ func startCallbackServer(listener net.Listener, state *oauthState) (*http.Server
 	return srv, resultChan
 }
 
-func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile string, pkce bool) (*http.Client, error) {
-	if client, ok := clientFromCachedToken(ctx, config, cacheFile); ok {
+// mergeScopes returns base followed by the entries of extra that are not
+// already present, preserving order.
+func mergeScopes(base, extra []string) []string {
+	merged := make([]string, 0, len(base)+len(extra))
+	seen := make(map[string]struct{}, len(base)+len(extra))
+	for _, list := range [][]string{base, extra} {
+		for _, scope := range list {
+			if _, dup := seen[scope]; dup {
+				continue
+			}
+			seen[scope] = struct{}{}
+			merged = append(merged, scope)
+		}
+	}
+	return merged
+}
+
+func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile string, opts LoginOptions) (*http.Client, error) {
+	pkce := opts.PKCE
+	if len(opts.ExtraScopes) > 0 {
+		// Work on a copy so the caller's config keeps its default scopes.
+		scoped := *config
+		scoped.Scopes = mergeScopes(config.Scopes, opts.ExtraScopes)
+		config = &scoped
+		slog.Debug("requesting additional OAuth scopes", "extraScopes", len(opts.ExtraScopes), "totalScopes", len(config.Scopes))
+	} else if client, ok := clientFromCachedToken(ctx, config, cacheFile); ok {
 		return client, nil
 	}
 
