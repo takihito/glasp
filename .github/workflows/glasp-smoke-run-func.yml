@@ -16,16 +16,18 @@ concurrency:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    # GLASP_AUTH lives in the "smoke" environment, which only the main branch
-    # can use, so a workflow_dispatch run from another branch cannot read it.
+    # Keep GLASP_RUN_AUTH in the "smoke" environment, which only the main
+    # branch can use, so a workflow_dispatch run from another branch cannot
+    # read it.
     environment: smoke
     env:
       # Dedicated Apps Script project for the run-function check, separate
       # from GLASP_SMOKE_SCRIPT_ID. It must be linked to the GCP project of
-      # GLASP_CLIENT_ID, have the Apps Script API enabled there, declare
+      # GLASP_RUN_CLIENT_ID, have the Apps Script API enabled there, declare
       # "executionApi" in appsscript.json, and have an API Executable
-      # deployment. Keep it free of Google service calls so the token in
-      # GLASP_AUTH needs no extra (sensitive) scopes.
+      # deployment. Its appsscript.json must declare at least one oauthScope
+      # (scripts.run rejects scripts with none), and GLASP_RUN_AUTH must be
+      # issued with `glasp login --use-project-scopes` so it covers them.
       RUN_SCRIPT_ID: ${{ secrets.GLASP_SMOKE_RUN_SCRIPT_ID }}
     steps:
       - name: Harden the runner
@@ -71,17 +73,23 @@ jobs:
 
       - name: Verify required secrets are configured
         env:
-          _AUTH: ${{ secrets.GLASP_AUTH }}
+          _AUTH: ${{ secrets.GLASP_RUN_AUTH }}
+          _CLIENT_ID: ${{ secrets.GLASP_RUN_CLIENT_ID }}
+          _CLIENT_SECRET: ${{ secrets.GLASP_RUN_CLIENT_SECRET }}
           _RUN_SCRIPT_ID: ${{ secrets.GLASP_SMOKE_RUN_SCRIPT_ID }}
         run: |
-          if [ -z "$_AUTH" ]; then
-            echo "::error::GLASP_AUTH must be set as a repository secret."
-            exit 1
-          fi
-          if [ -z "$_RUN_SCRIPT_ID" ]; then
-            echo "::error::GLASP_SMOKE_RUN_SCRIPT_ID must be set as a repository secret."
-            exit 1
-          fi
+          missing=0
+          check() {
+            if [ -z "$2" ]; then
+              echo "::error::$1 must be set as a secret (repository or \"smoke\" environment)."
+              missing=1
+            fi
+          }
+          check GLASP_RUN_AUTH "$_AUTH"
+          check GLASP_RUN_CLIENT_ID "$_CLIENT_ID"
+          check GLASP_RUN_CLIENT_SECRET "$_CLIENT_SECRET"
+          check GLASP_SMOKE_RUN_SCRIPT_ID "$_RUN_SCRIPT_ID"
+          exit "$missing"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,13 +99,14 @@ jobs:
       - name: Install glasp
         uses: ./
         with:
-          auth: ${{ secrets.GLASP_AUTH }}
-          # Same OAuth client as glasp-smoke.yml. It must be the client that
-          # issued the GLASP_AUTH token (a refresh token only works with its
-          # issuing client), and its GCP project is the one the run-function
-          # script must be linked to.
-          client-id: ${{ secrets.GLASP_CLIENT_ID }}
-          client-secret: ${{ secrets.GLASP_CLIENT_SECRET }}
+          auth: ${{ secrets.GLASP_RUN_AUTH }}
+          # Dedicated OAuth client for run-function, separate from the one
+          # glasp-smoke.yml and release builds use. It must be the client that
+          # issued the GLASP_RUN_AUTH token (a refresh token only works with
+          # its issuing client), and its GCP project is the one the
+          # run-function script must be linked to.
+          client-id: ${{ secrets.GLASP_RUN_CLIENT_ID }}
+          client-secret: ${{ secrets.GLASP_RUN_CLIENT_SECRET }}
 
       - name: Prepare workspace
         id: workspace
