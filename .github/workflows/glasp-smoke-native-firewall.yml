@@ -66,7 +66,7 @@ jobs:
           egress-policy: audit
 
       - name: field-cage egress audit
-        uses: takihito/field-cage@b43cc7fd609580579cf9f233dc654fa1119aa220 # v0.1.6
+        uses: takihito/field-cage@59dcf4eb6ae60539e0b8b580146ec7ecabbd1282 # v0.1.7
         with:
           version: v0.1.4
           mode: audit
