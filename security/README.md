@@ -15,7 +15,8 @@ This directory holds glasp's threat model in the [Threat Composer](https://githu
 - Token storage (`.glasp/access.json`, `.clasprc.json`, `GLASP_AUTH`)
 - Apps Script API communication and writing pulled files
 - Command history and archives (`.glasp/history.jsonl`, `.glasp/archive/`, `push --history-id`)
-- Passing credentials in CI (`action.yml` and this repository's smoke workflows)
+- Running functions and project scopes (`run-function`, `login --use-project-scopes` requesting the `oauthScopes` in `appsscript.json`)
+- Passing credentials in CI (`action.yml` and this repository's smoke workflows, including `GLASP_RUN_AUTH` for the run-function smoke test)
 
 Google's own services, the build and release pipeline, and the safety of the Apps Script code you deploy are out of scope.
 
