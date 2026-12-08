@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.5.4](https://github.com/takihito/glasp/compare/v0.5.3...v0.5.4) - 2026-12-08
+
+- feat(config): create .glasp/.gitignore to keep tokens out of Git by @takihito in https://github.com/takihito/glasp/pull/223
+- fix(action): mask tokens inside GLASP_AUTH and document CI security by @takihito in https://github.com/takihito/glasp/pull/224
+- fix(action): mask both decoded and escaped credential values by @takihito in https://github.com/takihito/glasp/pull/226
+- ci(smoke): run smoke jobs in the main-only smoke environment by @takihito in https://github.com/takihito/glasp/pull/227
+- docs(security): add Threat Composer threat model and HTML viewer by @takihito in https://github.com/takihito/glasp/pull/228
+- fix(security): create history and archive files with owner-only permissions (M13) by @takihito in https://github.com/takihito/glasp/pull/229
+- build(deps): bump google.golang.org/api from 0.315.0 to 0.316.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/230
+- build(deps): bump the codeql-action group with 4 updates by @dependabot[bot] in https://github.com/takihito/glasp/pull/231
+- build(deps): bump actions/dependency-review-action from 5.0.0 to 5.0.1 by @dependabot[bot] in https://github.com/takihito/glasp/pull/232
+- build(deps): bump ossf/scorecard-action from 2.5.0 to 2.6.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/233
+- build(deps): bump step-security/harden-runner from 2.22.4 to 2.23.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/234
+- build(deps): bump actions/setup-go from 7.0.0 to 7.1.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/235
+- feat(login): add --use-project-scopes to request appsscript.json oauthScopes by @takihito in https://github.com/takihito/glasp/pull/236
+- ci(smoke): add run-function smoke test by @takihito in https://github.com/takihito/glasp/pull/237
+- ci(smoke): share the OAuth client between smoke workflows by @takihito in https://github.com/takihito/glasp/pull/243
+- ci(smoke): run-function のスモークテストで専用の GLASP_RUN_* secret を使う by @takihito in https://github.com/takihito/glasp/pull/244
+- build(deps): bump the codeql-action group with 4 updates by @dependabot[bot] in https://github.com/takihito/glasp/pull/238
+- build(deps): bump google.golang.org/api from 0.316.0 to 0.317.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/240
+- build(deps): bump takihito/field-cage/report from 0.1.6 to 0.1.7 by @dependabot[bot] in https://github.com/takihito/glasp/pull/239
+- build(deps): bump takihito/field-cage from 0.1.6 to 0.1.7 by @dependabot[bot] in https://github.com/takihito/glasp/pull/241
+- build(deps): bump sigstore/cosign-installer from 4.1.3 to 4.1.4 by @dependabot[bot] in https://github.com/takihito/glasp/pull/242
+- build(deps): bump step-security/harden-runner from 2.23.0 to 2.24.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/246
+- docs(security): add run-function and project-scope threats by @takihito in https://github.com/takihito/glasp/pull/245
+
 ## [v0.5.3](https://github.com/takihito/glasp/compare/v0.5.2...v0.5.3) - 2026-11-17
 
 - build(deps): bump the codeql-action group with 4 updates by @dependabot[bot] in https://github.com/takihito/glasp/pull/195
