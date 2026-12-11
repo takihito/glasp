@@ -92,6 +92,12 @@ glasp login --use-project-scopes
 GLASP_USE_PROJECT_SCOPES=1 glasp login
 ```
 
+By default `run-function` prints the full execution response as JSON. Use `--result-only` to print only the function's return value (strings unquoted, other values as single-line JSON, nothing when there is no return value):
+
+```bash
+glasp run-function myFunction --result-only
+```
+
 Running functions usually requires your own OAuth client (`GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET`) whose GCP project is linked to the script. See the README section "Running functions with your own OAuth client".
 
 ### Reuse clasp credentials

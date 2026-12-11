@@ -301,6 +301,7 @@ glasp run-function myFunction
 
 - 関数の戻り値は、文字列、数値、真偽値、配列、単純なオブジェクトなど、シリアライズできる値である必要があります。`doGet` のように `HtmlOutput` を返すと、`Unexpected execution result type: HTML_RESPONSE` で失敗します。
 - `run-function` は、デフォルト（dev モード）では最後に push したコードを実行します。
+- `run-function` はデフォルトで実行レスポンス全体を JSON（`{"@type":"...","result":...}`）で出力します。`--result-only` を付けると、`clasp run` と同じように戻り値だけを出力します。文字列はクォートなしで、それ以外の値は 1 行の JSON で出力し、戻り値がない場合は何も出力しません。例：`glasp run-function myFunction --result-only`
 - 公開ステータスが「テスト」のアプリに発行されたリフレッシュトークンは、7 日で失効することがあります。その場合は `glasp login --use-project-scopes` を再実行してください。
 
 ### `--auth` で `.clasprc.json` を利用する
