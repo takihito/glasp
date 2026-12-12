@@ -301,6 +301,7 @@ Notes:
 
 - The function's return value must be serializable (strings, numbers, booleans, arrays, plain objects). Returning an `HtmlOutput`, as `doGet` does, fails with `Unexpected execution result type: HTML_RESPONSE`.
 - `run-function` runs the most recently pushed code by default (dev mode).
+- By default `run-function` prints the full execution response as JSON (`{"@type":"...","result":...}`). Add `--result-only` to print only the return value, as `clasp run` does: strings are printed without quotes, other values as single-line JSON, and nothing is printed when the function returns no value. For example, `glasp run-function myFunction --result-only`.
 - Refresh tokens issued to apps in "Testing" status may expire after 7 days. Run `glasp login --use-project-scopes` again when that happens.
 
 ### Using `--auth` with `.clasprc.json`

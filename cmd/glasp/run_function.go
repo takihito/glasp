@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -12,6 +14,7 @@ type RunFunctionCmd struct {
 	NonDev       bool   `name:"nondev" help:"Run in non-dev mode (devMode=false)."`
 	Params       string `name:"params" short:"p" help:"A JSON string array of parameters."`
 	Auth         string `help:"Path to .clasprc.json used for authentication."`
+	ResultOnly   bool   `name:"result-only" help:"Print only the function's return value (strings unquoted, other values as JSON) instead of the full execution response."`
 }
 
 // Run executes the run-function command.
@@ -53,12 +56,49 @@ func (c *RunFunctionCmd) Run(rc *runContext) error {
 		}
 		return fmt.Errorf("script execution failed")
 	}
-	if len(op.Response) == 0 {
-		fmt.Fprintln(stdout, "{}")
+	return writeRunResult(stdout, op.Response, c.ResultOnly)
+}
+
+// writeRunResult prints the execution response. By default the full
+// ExecutionResponse JSON is written. With resultOnly, only the function's
+// return value is written: strings without quotes, other values as JSON,
+// and nothing at all when the function returned no value.
+func writeRunResult(w io.Writer, resp []byte, resultOnly bool) error {
+	if !resultOnly {
+		if len(resp) == 0 {
+			_, err := fmt.Fprintln(w, "{}")
+			return err
+		}
+		_, err := fmt.Fprintf(w, "%s\n", string(resp))
+		return err
+	}
+	if len(strings.TrimSpace(string(resp))) == 0 {
 		return nil
 	}
-	fmt.Fprintf(stdout, "%s\n", string(op.Response))
-	return nil
+	var execResp struct {
+		Result json.RawMessage `json:"result"`
+	}
+	if err := json.Unmarshal(resp, &execResp); err != nil {
+		return fmt.Errorf("decode execution response: %w", err)
+	}
+	raw := strings.TrimSpace(string(execResp.Result))
+	if raw == "" || raw == "null" {
+		return nil
+	}
+	if strings.HasPrefix(raw, `"`) {
+		var str string
+		if err := json.Unmarshal([]byte(raw), &str); err != nil {
+			return fmt.Errorf("decode execution result: %w", err)
+		}
+		_, err := fmt.Fprintln(w, str)
+		return err
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, []byte(raw)); err != nil {
+		return fmt.Errorf("compact execution result: %w", err)
+	}
+	_, err := fmt.Fprintln(w, compact.String())
+	return err
 }
 
 func parseRunParams(raw string) ([]any, error) {
