@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.5.5](https://github.com/takihito/glasp/compare/v0.5.4...v0.5.5) - 2026-12-12
+
+- feat(run-function): add --result-only to print only the return value by @takihito in https://github.com/takihito/glasp/pull/249
+
 ## [v0.5.4](https://github.com/takihito/glasp/compare/v0.5.3...v0.5.4) - 2026-12-08
 
 - feat(config): create .glasp/.gitignore to keep tokens out of Git by @takihito in https://github.com/takihito/glasp/pull/223
