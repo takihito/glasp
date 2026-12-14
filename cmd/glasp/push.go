@@ -8,8 +8,8 @@ import (
 	"github.com/takihito/glasp/internal/archive"
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/history"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/syncer"
-	"github.com/takihito/glasp/internal/termio"
 	"github.com/takihito/glasp/internal/transform"
 )
 
@@ -79,7 +79,7 @@ func (c *PushCmd) Run(rc *runContext) error {
 		return err
 	}
 	if summary := skips.Summary(); summary != "" {
-		fmt.Fprint(termio.Stderr, summary)
+		fmt.Fprint(iostreams.Stderr, summary)
 	}
 	syncer.SortFilesByPushOrder(files, opts.FilePushOrder, opts.RootDir)
 	// Enable TS→GAS transpilation when fileExtension is "ts" or when
@@ -97,7 +97,7 @@ func (c *PushCmd) Run(rc *runContext) error {
 	}
 	content := syncer.BuildContent(payloadFiles)
 	if c.DryRun {
-		fmt.Fprintf(termio.Stdout, "Dry run push for project %s (convert=%s): prepared %d files, skipped API update and archive writes\n", scriptID, pushMode.Label(), len(content.Files))
+		fmt.Fprintf(iostreams.Stdout, "Dry run push for project %s (convert=%s): prepared %d files, skipped API update and archive writes\n", scriptID, pushMode.Label(), len(content.Files))
 		return nil
 	}
 
@@ -114,10 +114,10 @@ func (c *PushCmd) Run(rc *runContext) error {
 			return err
 		}
 		rc.setArchivePath(archiveRoot)
-		fmt.Fprintf(termio.Stderr, "Archived push to %s\n", archiveRoot)
+		fmt.Fprintf(iostreams.Stderr, "Archived push to %s\n", archiveRoot)
 	}
 
-	fmt.Fprintf(termio.Stdout, "Pushed project %s\n", scriptID)
+	fmt.Fprintf(iostreams.Stdout, "Pushed project %s\n", scriptID)
 	return nil
 }
 
@@ -153,7 +153,7 @@ func (c *PushCmd) runFromHistoryID(rc *runContext, projectRoot, scriptID, authPa
 	if manifest.ScriptID != scriptID {
 		return fmt.Errorf("archive scriptId mismatch: history has %s but current project is %s", manifest.ScriptID, scriptID)
 	}
-	fmt.Fprintf(termio.Stderr,
+	fmt.Fprintf(iostreams.Stderr,
 		"Using history source id=%d archive.direction=%s archive.path=%s manifest.timestamp=%s\n",
 		c.HistoryID,
 		entry.Archive.Direction,
@@ -162,7 +162,7 @@ func (c *PushCmd) runFromHistoryID(rc *runContext, projectRoot, scriptID, authPa
 	)
 	content := syncer.BuildContent(payloadFiles)
 	if c.DryRun {
-		fmt.Fprintf(termio.Stdout, "Dry run push from history id %d for project %s: prepared %d files from %s, skipped API update\n", c.HistoryID, scriptID, len(content.Files), archivePath)
+		fmt.Fprintf(iostreams.Stdout, "Dry run push from history id %d for project %s: prepared %d files from %s, skipped API update\n", c.HistoryID, scriptID, len(content.Files), archivePath)
 		return nil
 	}
 
@@ -179,8 +179,8 @@ func (c *PushCmd) runFromHistoryID(rc *runContext, projectRoot, scriptID, authPa
 			return err
 		}
 		rc.setArchivePath(archiveRoot)
-		fmt.Fprintf(termio.Stderr, "Archived push to %s\n", archiveRoot)
+		fmt.Fprintf(iostreams.Stderr, "Archived push to %s\n", archiveRoot)
 	}
-	fmt.Fprintf(termio.Stdout, "Pushed project %s from history id %d\n", scriptID, c.HistoryID)
+	fmt.Fprintf(iostreams.Stdout, "Pushed project %s from history id %d\n", scriptID, c.HistoryID)
 	return nil
 }

@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/takihito/glasp/internal/termio"
+	"github.com/takihito/glasp/internal/iostreams"
 )
 
 // captureAuthOutput redirects the package-level stdout and stderr writers into
@@ -18,9 +18,9 @@ import (
 func captureAuthOutput(t *testing.T) (*bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	var outBuf, errBuf bytes.Buffer
-	origOut, origErr := termio.Stdout, termio.Stderr
-	termio.Stdout, termio.Stderr = &outBuf, &errBuf
-	t.Cleanup(func() { termio.Stdout, termio.Stderr = origOut, origErr })
+	origOut, origErr := iostreams.Stdout, iostreams.Stderr
+	iostreams.Stdout, iostreams.Stderr = &outBuf, &errBuf
+	t.Cleanup(func() { iostreams.Stdout, iostreams.Stderr = origOut, origErr })
 	return &outBuf, &errBuf
 }
 

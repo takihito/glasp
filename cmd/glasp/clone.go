@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/syncer"
-	"github.com/takihito/glasp/internal/termio"
 )
 
 // CloneCmd represents the 'clone' subcommand.
@@ -85,6 +85,6 @@ func (c *CloneCmd) Run(rc *runContext) error {
 		return err
 	}
 
-	fmt.Fprintf(termio.Stdout, "Cloned project %s\n", scriptID)
+	fmt.Fprintf(iostreams.Stdout, "Cloned project %s\n", scriptID)
 	return nil
 }

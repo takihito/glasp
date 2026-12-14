@@ -21,7 +21,7 @@ import (
 	"google.golang.org/api/drive/v3"  // Required for some scopes, e.g., drive.file
 	"google.golang.org/api/script/v1" // Google Apps Script API
 
-	"github.com/takihito/glasp/internal/termio"
+	"github.com/takihito/glasp/internal/iostreams"
 )
 
 // Package-level variables for ClientID and ClientSecret.
@@ -155,7 +155,7 @@ func Logout() error {
 	}
 
 	if _, err := os.Stat(cacheFile); os.IsNotExist(err) {
-		fmt.Fprintf(termio.Stdout, "No cached token found at %s. Already logged out.\n", cacheFile)
+		fmt.Fprintf(iostreams.Stdout, "No cached token found at %s. Already logged out.\n", cacheFile)
 		return nil
 	}
 
@@ -163,6 +163,6 @@ func Logout() error {
 		return fmt.Errorf("failed to remove token cache file %s: %w", cacheFile, err)
 	}
 
-	fmt.Fprintf(termio.Stdout, "Successfully logged out. Removed %s\n", cacheFile)
+	fmt.Fprintf(iostreams.Stdout, "Successfully logged out. Removed %s\n", cacheFile)
 	return nil
 }

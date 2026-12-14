@@ -12,7 +12,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/history"
-	"github.com/takihito/glasp/internal/termio"
+	"github.com/takihito/glasp/internal/iostreams"
 	"google.golang.org/api/script/v1"
 )
 
@@ -244,9 +244,9 @@ func findContentFile(content *script.Content, name string) *script.File {
 func captureStdout(t *testing.T, run func() error) (string, error) {
 	t.Helper()
 	var buf bytes.Buffer
-	orig := termio.Stdout
-	termio.Stdout = &buf
-	defer func() { termio.Stdout = orig }()
+	orig := iostreams.Stdout
+	iostreams.Stdout = &buf
+	defer func() { iostreams.Stdout = orig }()
 	runErr := run()
 	return buf.String(), runErr
 }
@@ -256,9 +256,9 @@ func captureStdout(t *testing.T, run func() error) (string, error) {
 func captureOutput(t *testing.T, run func() error) (string, string, error) {
 	t.Helper()
 	var outBuf, errBuf bytes.Buffer
-	origOut, origErr := termio.Stdout, termio.Stderr
-	termio.Stdout, termio.Stderr = &outBuf, &errBuf
-	defer func() { termio.Stdout, termio.Stderr = origOut, origErr }()
+	origOut, origErr := iostreams.Stdout, iostreams.Stderr
+	iostreams.Stdout, iostreams.Stderr = &outBuf, &errBuf
+	defer func() { iostreams.Stdout, iostreams.Stderr = origOut, origErr }()
 	runErr := run()
 	return outBuf.String(), errBuf.String(), runErr
 }
@@ -435,7 +435,7 @@ func TestSanitizeHistoryArgsDirNotRedacted(t *testing.T) {
 	}
 }
 
-// TestCaptureOutputIncludesAuthPackageOutput guards the shared termio
+// TestCaptureOutputIncludesAuthPackageOutput guards the shared iostreams
 // writers: redirecting them from cmd/glasp must also capture what
 // internal/auth prints, so no user-facing output escapes test capture.
 func TestCaptureOutputIncludesAuthPackageOutput(t *testing.T) {

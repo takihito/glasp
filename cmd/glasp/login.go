@@ -11,8 +11,8 @@ import (
 
 	"github.com/takihito/glasp/internal/auth"
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/syncer"
-	"github.com/takihito/glasp/internal/termio"
 )
 
 // LoginCmd represents the 'login' subcommand.
@@ -53,7 +53,7 @@ func (c *LoginCmd) Run(rc *runContext) error {
 			return fmt.Errorf("login failed: %w", err)
 		}
 	} else if filepath.Clean(projectRoot) != filepath.Clean(cwd) {
-		fmt.Fprintf(termio.Stderr, "Project root: %s\n", projectRoot)
+		fmt.Fprintf(iostreams.Stderr, "Project root: %s\n", projectRoot)
 	}
 
 	if authPath != "" {
@@ -61,7 +61,7 @@ func (c *LoginCmd) Run(rc *runContext) error {
 		if err := auth.ImportAuthFile(authPath, cacheFile); err != nil {
 			return fmt.Errorf("login failed: %w", err)
 		}
-		fmt.Fprintln(termio.Stdout, "Login successful.")
+		fmt.Fprintln(iostreams.Stdout, "Login successful.")
 		return nil
 	}
 
@@ -78,9 +78,9 @@ func (c *LoginCmd) Run(rc *runContext) error {
 		if len(scopes) == 0 {
 			slog.Warn("appsscript.json declares no oauthScopes; logging in with default scopes only")
 		} else {
-			fmt.Fprintf(termio.Stderr, "Requesting %d project scope(s) from %s:\n", len(scopes), config.ManifestFileName)
+			fmt.Fprintf(iostreams.Stderr, "Requesting %d project scope(s) from %s:\n", len(scopes), config.ManifestFileName)
 			for _, scope := range scopes {
-				fmt.Fprintf(termio.Stderr, "  %s\n", scope)
+				fmt.Fprintf(iostreams.Stderr, "  %s\n", scope)
 			}
 		}
 		opts.ExtraScopes = scopes
@@ -89,7 +89,7 @@ func (c *LoginCmd) Run(rc *runContext) error {
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}
-	fmt.Fprintln(termio.Stdout, "Login successful.")
+	fmt.Fprintln(iostreams.Stdout, "Login successful.")
 	return nil
 }
 
@@ -122,6 +122,6 @@ func (c *LogoutCmd) Run(rc *runContext) error {
 	if err != nil {
 		return fmt.Errorf("logout failed: %w", err)
 	}
-	fmt.Fprintln(termio.Stdout, "Logout successful.")
+	fmt.Fprintln(iostreams.Stdout, "Logout successful.")
 	return nil
 }

@@ -34,7 +34,7 @@ All CLI commands are defined in `cmd/glasp/main.go` as a single struct parsed by
 - **scriptapi** — Thin wrapper around Google Apps Script API v1.
 - **syncer** — Collects local files (respecting .claspignore), builds API content payloads, and applies remote content to local disk. Default file extensions include `.js`, `.gs`, `.ts`, `.html`. `.d.ts` files and the `.glasp/` directory are always excluded from collection.
 - **transform** — TypeScript ↔ GAS conversion using esbuild Go API. Auto-applied on push when `.ts` files are detected (regardless of `fileExtension` setting). On pull, applied when `fileExtension` is "ts".
-- **termio** — Shared writers for user-facing output: `termio.Stdout` (command results only) and `termio.Stderr` (progress, warnings, guidance). All packages print through them instead of keeping their own `stdout`/`stderr` variables.
+- **iostreams** — Shared writers for user-facing output: `iostreams.Stdout` (command results only) and `iostreams.Stderr` (progress, warnings, guidance). All packages print through them instead of keeping their own `stdout`/`stderr` variables.
 - **history** — Command execution history in `.glasp/history.jsonl` (JSON Lines). File-locked writes, sensitive args masked. Supports replay via `push --history-id <id>`.
 
 ### Push/Pull Flow
@@ -50,7 +50,7 @@ Archives live under `.glasp/archive/<scriptId>/<push|pull>/<timestamp>/` with `m
 ## Logging
 
 - Diagnostic logs use `log/slog` via the default logger (`slog.Warn(...)` etc.); the handler is configured once in `cmd/glasp/main.go` (`--log-level`/`GLASP_LOG_LEVEL`, `--log-format`/`GLASP_LOG_FORMAT`, output to stderr, default level info)
-- User-facing command output (results, login guidance) uses `fmt.Fprintf` on the shared, injectable `termio.Stdout`/`termio.Stderr` writers (`internal/termio`; every package prints through them, so tests redirect them in one place) and is never filtered by log level — do not move it to slog
+- User-facing command output (results, login guidance) uses `fmt.Fprintf` on the shared, injectable `iostreams.Stdout`/`iostreams.Stderr` writers (`internal/iostreams`; every package prints through them, so tests redirect them in one place) and is never filtered by log level — do not move it to slog
 - stdout carries only the command's result (e.g. `Pushed project ...`, deployment IDs, `run-function` output) so it can be piped; progress, warnings and guidance (auth/browser login messages, token cache notices, skipped-file summaries, archive notices) go to stderr
 - Levels: Debug = OAuth flow progress; Info = notifications (file created/converted); Warn = recoverable fallbacks; Error = failures surfaced through logs
 - Never log tokens, authorization codes, or other secrets; log lengths or masked values instead

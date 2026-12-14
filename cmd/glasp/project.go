@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/syncer"
-	"github.com/takihito/glasp/internal/termio"
 )
 
 const maxTitleLength = 256
@@ -117,7 +117,7 @@ func findExistingProjectRoot() (string, error) {
 		return "", fmt.Errorf(".clasp.json not found in current directory or any parent directory")
 	}
 	if filepath.Clean(root) != filepath.Clean(cwd) {
-		fmt.Fprintf(termio.Stderr, "Project root: %s\n", root)
+		fmt.Fprintf(iostreams.Stderr, "Project root: %s\n", root)
 	}
 	return root, nil
 }

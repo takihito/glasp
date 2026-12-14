@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/takihito/glasp/internal/config"
-	"github.com/takihito/glasp/internal/termio"
+	"github.com/takihito/glasp/internal/iostreams"
 )
 
 func TestConfigInitCreatesConfig(t *testing.T) {
@@ -312,9 +312,9 @@ func TestConfigInitInsideParentProjectThenLoginUsesCurrentDir(t *testing.T) {
 	}
 
 	var errBuf bytes.Buffer
-	origStderr := termio.Stderr
-	termio.Stderr = &errBuf
-	t.Cleanup(func() { termio.Stderr = origStderr })
+	origStderr := iostreams.Stderr
+	iostreams.Stderr = &errBuf
+	t.Cleanup(func() { iostreams.Stderr = origStderr })
 
 	initCmd := ConfigInitCmd{}
 	if err := initCmd.Run(nil); err != nil {
