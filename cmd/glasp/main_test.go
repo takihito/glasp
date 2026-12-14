@@ -249,6 +249,18 @@ func captureStdout(t *testing.T, run func() error) (string, error) {
 	return buf.String(), runErr
 }
 
+// captureOutput redirects the package-level stdout and stderr writers into
+// separate buffers for the duration of run.
+func captureOutput(t *testing.T, run func() error) (string, string, error) {
+	t.Helper()
+	var outBuf, errBuf bytes.Buffer
+	origOut, origErr := stdout, stderr
+	stdout, stderr = &outBuf, &errBuf
+	defer func() { stdout, stderr = origOut, origErr }()
+	runErr := run()
+	return outBuf.String(), errBuf.String(), runErr
+}
+
 func TestSelectedCommandName(t *testing.T) {
 	// parseCommandName parses args through a real kong CLI and returns the
 	// command name selectedCommandName derives, mirroring main()'s flow.

@@ -59,7 +59,7 @@ func (c *ConvertCmd) Run(rc *runContext) error {
 		return err
 	}
 	if summary := skips.Summary(); summary != "" {
-		fmt.Fprint(stdout, summary)
+		fmt.Fprint(stderr, summary)
 	}
 	fmt.Fprintf(stdout, "Converted %d files to %s\n", len(result.Written), result.OutDir)
 	return nil

@@ -25,7 +25,7 @@ func openBrowser(url string) {
 		slog.Warn("failed to open browser", "error", err)
 		// The user cannot proceed without this URL, so it goes to the
 		// user-facing writer rather than the level-filtered logger.
-		fmt.Fprintf(stdout, "Please manually open your browser and go to: %s\n", url)
+		fmt.Fprintf(stderr, "Please manually open your browser and go to: %s\n", url)
 	}
 }
 
@@ -118,7 +118,7 @@ func clientFromCachedToken(ctx context.Context, config *oauth2.Config, cacheFile
 			slog.Warn("failed to save refreshed token", "error", saveErr)
 		}
 	}
-	fmt.Fprintf(stdout, "Using cached or refreshed token from %s\n", cacheFile)
+	fmt.Fprintf(stderr, "Using cached or refreshed token from %s\n", cacheFile)
 	return oauth2.NewClient(ctx, tokenSource), true
 }
 
@@ -236,10 +236,10 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 	if pkce {
 		pkceVerifier = oauth2.GenerateVerifier()
 		authCodeOpts = append(authCodeOpts, oauth2.S256ChallengeOption(pkceVerifier))
-		fmt.Fprintln(stdout, "PKCE enabled: requesting authorization with S256 code challenge")
+		fmt.Fprintln(stderr, "PKCE enabled: requesting authorization with S256 code challenge")
 	}
 	authCodeURL := config.AuthCodeURL(stateToken, authCodeOpts...)
-	fmt.Fprintf(stdout, "Go to the following link in your browser:\n%s\n", authCodeURL)
+	fmt.Fprintf(stderr, "Go to the following link in your browser:\n%s\n", authCodeURL)
 	openBrowserFn(authCodeURL)
 
 	srv, resultChan := startCallbackServer(listener, state)
@@ -250,11 +250,11 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 			if isError {
 				slog.Error(message)
 			} else {
-				fmt.Fprintln(stdout, message)
+				fmt.Fprintln(stderr, message)
 			}
 		}
 	}()
-	fmt.Fprintln(stdout, "Waiting for authentication flow to complete in browser...")
+	fmt.Fprintln(stderr, "Waiting for authentication flow to complete in browser...")
 
 	// Wait for the auth code or an error
 	var result authCodeResult
@@ -271,7 +271,7 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 	var exchangeOpts []oauth2.AuthCodeOption
 	if pkceVerifier != "" {
 		exchangeOpts = append(exchangeOpts, oauth2.VerifierOption(pkceVerifier))
-		fmt.Fprintln(stdout, "PKCE: exchanging authorization code with code_verifier")
+		fmt.Fprintln(stderr, "PKCE: exchanging authorization code with code_verifier")
 	}
 	token, err := config.Exchange(ctx, result.code, exchangeOpts...)
 	if err != nil {

@@ -77,9 +77,9 @@ func (c *LoginCmd) Run(rc *runContext) error {
 		if len(scopes) == 0 {
 			slog.Warn("appsscript.json declares no oauthScopes; logging in with default scopes only")
 		} else {
-			fmt.Fprintf(stdout, "Requesting %d project scope(s) from %s:\n", len(scopes), config.ManifestFileName)
+			fmt.Fprintf(stderr, "Requesting %d project scope(s) from %s:\n", len(scopes), config.ManifestFileName)
 			for _, scope := range scopes {
-				fmt.Fprintf(stdout, "  %s\n", scope)
+				fmt.Fprintf(stderr, "  %s\n", scope)
 			}
 		}
 		opts.ExtraScopes = scopes

@@ -71,7 +71,7 @@ func (c *PullCmd) Run(rc *runContext) error {
 			return err
 		}
 		rc.setArchivePath(archiveRoot)
-		fmt.Fprintf(stdout, "Archived pull to %s\n", archiveRoot)
+		fmt.Fprintf(stderr, "Archived pull to %s\n", archiveRoot)
 	}
 	if _, err := syncer.ApplyRemoteContent(opts, workingContent); err != nil {
 		return err

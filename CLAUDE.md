@@ -50,6 +50,7 @@ Archives live under `.glasp/archive/<scriptId>/<push|pull>/<timestamp>/` with `m
 
 - Diagnostic logs use `log/slog` via the default logger (`slog.Warn(...)` etc.); the handler is configured once in `cmd/glasp/main.go` (`--log-level`/`GLASP_LOG_LEVEL`, `--log-format`/`GLASP_LOG_FORMAT`, output to stderr, default level info)
 - User-facing command output (results, login guidance) uses `fmt.Fprintf` on the injectable `stdout`/`stderr` writers and is never filtered by log level — do not move it to slog
+- stdout carries only the command's result (e.g. `Pushed project ...`, deployment IDs, `run-function` output) so it can be piped; progress, warnings and guidance (auth/browser login messages, token cache notices, skipped-file summaries, archive notices) go to stderr. `internal/auth` has its own injectable `stdout`/`stderr` writers for the same split
 - Levels: Debug = OAuth flow progress; Info = notifications (file created/converted); Warn = recoverable fallbacks; Error = failures surfaced through logs
 - Never log tokens, authorization codes, or other secrets; log lengths or masked values instead
 - Tests capture logs by swapping the default logger (`slog.SetDefault` with a `TextHandler` writing to a buffer; see `captureLog` in `cmd/glasp/timeout_test.go`)

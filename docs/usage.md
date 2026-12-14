@@ -214,7 +214,7 @@ glasp push --allow-symlinks
 GLASP_ALLOW_SYMLINKS=1 glasp push
 ```
 
-When a file is skipped (via `.claspignore`, as a `.d.ts` declaration file, or as a symlink), `push`/`convert` prints a one-line summary, e.g. `Skipped 2 file(s): 1 ignored, 1 symlink`. Per-file details are available with `--log-level debug`.
+When a file is skipped (via `.claspignore`, as a `.d.ts` declaration file, or as a symlink), `push`/`convert` prints a one-line summary to stderr, e.g. `Skipped 2 file(s): 1 ignored, 1 symlink`. Per-file details are available with `--log-level debug`.
 
 ## Logging
 

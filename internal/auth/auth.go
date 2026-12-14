@@ -23,10 +23,15 @@ import (
 	"google.golang.org/api/script/v1" // Google Apps Script API
 )
 
-// stdout receives user-facing output (login progress, token cache notices).
-// It is a variable so callers and tests can capture or redirect it; warnings
-// and diagnostics keep going through the log package.
-var stdout io.Writer = os.Stdout
+// stdout receives user-facing command results (e.g. logout outcome).
+// stderr receives user-facing progress and guidance (browser login
+// instructions, token cache notices) so that stdout stays reserved for
+// command results and can be piped safely. Both are variables so callers and
+// tests can capture or redirect them; diagnostics go through log/slog.
+var (
+	stdout io.Writer = os.Stdout
+	stderr io.Writer = os.Stderr
+)
 
 // Package-level variables for ClientID and ClientSecret.
 // These can be overridden at build time using ldflags:

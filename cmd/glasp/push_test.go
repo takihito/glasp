@@ -343,15 +343,21 @@ func TestPushCommandReportsSkippedFilesSummary(t *testing.T) {
 	}
 
 	cmd := PushCmd{}
-	out, err := captureStdout(t, func() error { return cmd.Run(nil) })
+	stdoutText, out, err := captureOutput(t, func() error { return cmd.Run(nil) })
 	if err != nil {
 		t.Fatalf("PushCmd.Run failed: %v", err)
 	}
 	if !strings.Contains(out, "Skipped 2 file(s)") {
-		t.Fatalf("expected skip summary in output, got: %q", out)
+		t.Fatalf("expected skip summary on stderr, got: %q", out)
 	}
 	if !strings.Contains(out, "1 ignored") || !strings.Contains(out, "1 declaration") {
-		t.Fatalf("expected ignored and declaration counts in output, got: %q", out)
+		t.Fatalf("expected ignored and declaration counts on stderr, got: %q", out)
+	}
+	if strings.Contains(stdoutText, "Skipped") {
+		t.Fatalf("expected skip summary not on stdout, got: %q", stdoutText)
+	}
+	if !strings.Contains(stdoutText, "Pushed project script-id") {
+		t.Fatalf("expected push result on stdout, got: %q", stdoutText)
 	}
 }
 
@@ -471,7 +477,10 @@ func TestPushCommandHistoryIDUsesArchivePayload(t *testing.T) {
 	}
 
 	cmd := PushCmd{HistoryID: 1}
-	out, err := captureStdout(t, func() error { return cmd.Run(nil) })
+	stdoutText, out, err := captureOutput(t, func() error { return cmd.Run(nil) })
+	if strings.Contains(stdoutText, "Using history source") {
+		t.Fatalf("expected history source notice not on stdout, got %q", stdoutText)
+	}
 	if err != nil {
 		t.Fatalf("PushCmd.Run failed: %v", err)
 	}
@@ -523,7 +532,7 @@ func TestPushCommandHistoryIDDryRunSkipsAPI(t *testing.T) {
 		return nil, nil
 	}
 
-	out, err := captureStdout(t, func() error { return (&PushCmd{HistoryID: 1, DryRun: true}).Run(nil) })
+	_, out, err := captureOutput(t, func() error { return (&PushCmd{HistoryID: 1, DryRun: true}).Run(nil) })
 	if err != nil {
 		t.Fatalf("PushCmd.Run failed: %v", err)
 	}

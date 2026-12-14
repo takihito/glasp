@@ -78,7 +78,7 @@ func (c *PushCmd) Run(rc *runContext) error {
 		return err
 	}
 	if summary := skips.Summary(); summary != "" {
-		fmt.Fprint(stdout, summary)
+		fmt.Fprint(stderr, summary)
 	}
 	syncer.SortFilesByPushOrder(files, opts.FilePushOrder, opts.RootDir)
 	// Enable TS→GAS transpilation when fileExtension is "ts" or when
@@ -113,7 +113,7 @@ func (c *PushCmd) Run(rc *runContext) error {
 			return err
 		}
 		rc.setArchivePath(archiveRoot)
-		fmt.Fprintf(stdout, "Archived push to %s\n", archiveRoot)
+		fmt.Fprintf(stderr, "Archived push to %s\n", archiveRoot)
 	}
 
 	fmt.Fprintf(stdout, "Pushed project %s\n", scriptID)
@@ -152,7 +152,7 @@ func (c *PushCmd) runFromHistoryID(rc *runContext, projectRoot, scriptID, authPa
 	if manifest.ScriptID != scriptID {
 		return fmt.Errorf("archive scriptId mismatch: history has %s but current project is %s", manifest.ScriptID, scriptID)
 	}
-	fmt.Fprintf(stdout,
+	fmt.Fprintf(stderr,
 		"Using history source id=%d archive.direction=%s archive.path=%s manifest.timestamp=%s\n",
 		c.HistoryID,
 		entry.Archive.Direction,
@@ -178,7 +178,7 @@ func (c *PushCmd) runFromHistoryID(rc *runContext, projectRoot, scriptID, authPa
 			return err
 		}
 		rc.setArchivePath(archiveRoot)
-		fmt.Fprintf(stdout, "Archived push to %s\n", archiveRoot)
+		fmt.Fprintf(stderr, "Archived push to %s\n", archiveRoot)
 	}
 	fmt.Fprintf(stdout, "Pushed project %s from history id %d\n", scriptID, c.HistoryID)
 	return nil
