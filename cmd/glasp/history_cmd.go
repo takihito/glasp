@@ -6,6 +6,7 @@ import (
 
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/history"
+	"github.com/takihito/glasp/internal/termio"
 )
 
 // HistoryCmd represents the 'history' subcommand.
@@ -38,6 +39,6 @@ func (c *HistoryCmd) Run(rc *runContext) error {
 	if err != nil {
 		return fmt.Errorf("failed to marshal history entries: %w", err)
 	}
-	fmt.Fprintln(stdout, string(data))
+	fmt.Fprintln(termio.Stdout, string(data))
 	return nil
 }

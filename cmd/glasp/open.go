@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/termio"
 )
 
 // OpenScriptCmd represents the 'open-script' subcommand.
@@ -32,9 +33,9 @@ func (c *OpenScriptCmd) Run(rc *runContext) error {
 	}
 	url := fmt.Sprintf("https://script.google.com/d/%s/edit", validatedScriptID)
 	if err := openURLFn(url); err != nil {
-		fmt.Fprintln(stdout, url)
+		fmt.Fprintln(termio.Stdout, url)
 		return fmt.Errorf("failed to open browser: %w", err)
 	}
-	fmt.Fprintf(stdout, "Opened %s\n", url)
+	fmt.Fprintf(termio.Stdout, "Opened %s\n", url)
 	return nil
 }

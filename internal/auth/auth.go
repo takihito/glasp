@@ -12,7 +12,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -21,16 +20,8 @@ import (
 	"golang.org/x/oauth2/google"
 	"google.golang.org/api/drive/v3"  // Required for some scopes, e.g., drive.file
 	"google.golang.org/api/script/v1" // Google Apps Script API
-)
 
-// stdout receives user-facing command results (e.g. logout outcome).
-// stderr receives user-facing progress and guidance (browser login
-// instructions, token cache notices) so that stdout stays reserved for
-// command results and can be piped safely. Both are variables so callers and
-// tests can capture or redirect them; diagnostics go through log/slog.
-var (
-	stdout io.Writer = os.Stdout
-	stderr io.Writer = os.Stderr
+	"github.com/takihito/glasp/internal/termio"
 )
 
 // Package-level variables for ClientID and ClientSecret.
@@ -164,7 +155,7 @@ func Logout() error {
 	}
 
 	if _, err := os.Stat(cacheFile); os.IsNotExist(err) {
-		fmt.Fprintf(stdout, "No cached token found at %s. Already logged out.\n", cacheFile)
+		fmt.Fprintf(termio.Stdout, "No cached token found at %s. Already logged out.\n", cacheFile)
 		return nil
 	}
 
@@ -172,6 +163,6 @@ func Logout() error {
 		return fmt.Errorf("failed to remove token cache file %s: %w", cacheFile, err)
 	}
 
-	fmt.Fprintf(stdout, "Successfully logged out. Removed %s\n", cacheFile)
+	fmt.Fprintf(termio.Stdout, "Successfully logged out. Removed %s\n", cacheFile)
 	return nil
 }

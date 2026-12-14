@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/termio"
 )
 
 // ConfigCmd represents the 'config' subcommand.
@@ -67,9 +68,9 @@ func (c *ConfigInitCmd) Run(rc *runContext) error {
 		}
 		return err
 	}
-	fmt.Fprintf(stdout, "Created .clasp.json at %s\n", claspPath)
+	fmt.Fprintf(termio.Stdout, "Created .clasp.json at %s\n", claspPath)
 	if parentRoot != "" && filepath.Clean(parentRoot) != filepath.Clean(projectRoot) {
-		fmt.Fprintf(stderr, "Note: a parent project also exists at %s; commands run here now use %s\n", parentRoot, projectRoot)
+		fmt.Fprintf(termio.Stderr, "Note: a parent project also exists at %s; commands run here now use %s\n", parentRoot, projectRoot)
 	}
 
 	if !configExists {
@@ -82,7 +83,7 @@ func (c *ConfigInitCmd) Run(rc *runContext) error {
 		if err := config.SaveGlaspConfig(projectRoot, cfg); err != nil {
 			return err
 		}
-		fmt.Fprintf(stdout, "Created config at %s\n", configPath)
+		fmt.Fprintf(termio.Stdout, "Created config at %s\n", configPath)
 	}
 	return nil
 }

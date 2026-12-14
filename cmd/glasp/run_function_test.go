@@ -8,6 +8,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/termio"
 	"google.golang.org/api/script/v1"
 )
 
@@ -189,9 +190,9 @@ func TestRunFunctionCommandResultOnly(t *testing.T) {
 		return fake, nil
 	}
 	var buf bytes.Buffer
-	origStdout := stdout
-	stdout = &buf
-	t.Cleanup(func() { stdout = origStdout })
+	origStdout := termio.Stdout
+	termio.Stdout = &buf
+	t.Cleanup(func() { termio.Stdout = origStdout })
 
 	cmd := RunFunctionCmd{FunctionName: "hello", ResultOnly: true}
 	if err := cmd.Run(nil); err != nil {

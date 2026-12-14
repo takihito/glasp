@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/takihito/glasp/internal/termio"
 )
 
 func TestValidateTitle(t *testing.T) {
@@ -105,9 +107,9 @@ func TestFindExistingProjectRootFindsParent(t *testing.T) {
 	}
 
 	var buf strings.Builder
-	origStderr := stderr
-	stderr = &buf
-	t.Cleanup(func() { stderr = origStderr })
+	origStderr := termio.Stderr
+	termio.Stderr = &buf
+	t.Cleanup(func() { termio.Stderr = origStderr })
 
 	got, err := findExistingProjectRoot()
 	if err != nil {
@@ -144,9 +146,9 @@ func TestFindExistingProjectRootNoOutputWhenAtRoot(t *testing.T) {
 	}
 
 	var buf strings.Builder
-	origStderr := stderr
-	stderr = &buf
-	t.Cleanup(func() { stderr = origStderr })
+	origStderr := termio.Stderr
+	termio.Stderr = &buf
+	t.Cleanup(func() { termio.Stderr = origStderr })
 
 	if _, err := findExistingProjectRoot(); err != nil {
 		t.Fatalf("findExistingProjectRoot failed: %v", err)

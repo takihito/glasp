@@ -5,12 +5,14 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/alecthomas/kong"
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/history"
+	"github.com/takihito/glasp/internal/termio"
 	"google.golang.org/api/script/v1"
 )
 
@@ -242,9 +244,9 @@ func findContentFile(content *script.Content, name string) *script.File {
 func captureStdout(t *testing.T, run func() error) (string, error) {
 	t.Helper()
 	var buf bytes.Buffer
-	orig := stdout
-	stdout = &buf
-	defer func() { stdout = orig }()
+	orig := termio.Stdout
+	termio.Stdout = &buf
+	defer func() { termio.Stdout = orig }()
 	runErr := run()
 	return buf.String(), runErr
 }
@@ -254,9 +256,9 @@ func captureStdout(t *testing.T, run func() error) (string, error) {
 func captureOutput(t *testing.T, run func() error) (string, string, error) {
 	t.Helper()
 	var outBuf, errBuf bytes.Buffer
-	origOut, origErr := stdout, stderr
-	stdout, stderr = &outBuf, &errBuf
-	defer func() { stdout, stderr = origOut, origErr }()
+	origOut, origErr := termio.Stdout, termio.Stderr
+	termio.Stdout, termio.Stderr = &outBuf, &errBuf
+	defer func() { termio.Stdout, termio.Stderr = origOut, origErr }()
 	runErr := run()
 	return outBuf.String(), errBuf.String(), runErr
 }
@@ -430,5 +432,30 @@ func TestSanitizeHistoryArgsDirNotRedacted(t *testing.T) {
 	// --auth should still be redacted
 	if got[4] != "REDACTED" {
 		t.Fatalf("expected --auth value to be redacted, got %q", got[4])
+	}
+}
+
+// TestCaptureOutputIncludesAuthPackageOutput guards the shared termio
+// writers: redirecting them from cmd/glasp must also capture what
+// internal/auth prints, so no user-facing output escapes test capture.
+func TestCaptureOutputIncludesAuthPackageOutput(t *testing.T) {
+	root := useTempDir(t)
+	// Anchor the project root in the temp dir so logout only looks at
+	// root/.glasp/access.json, which does not exist.
+	if err := config.SaveClaspConfig(root, &config.ClaspConfig{ScriptID: "script-id"}); err != nil {
+		t.Fatalf("SaveClaspConfig failed: %v", err)
+	}
+	out, errOut, err := captureOutput(t, func() error { return (&LogoutCmd{}).Run(nil) })
+	if err != nil {
+		t.Fatalf("LogoutCmd.Run failed: %v", err)
+	}
+	if !strings.Contains(out, "No cached token found at") {
+		t.Fatalf("expected auth package output on captured stdout, got %q", out)
+	}
+	if !strings.Contains(out, "Logout successful.") {
+		t.Fatalf("expected command output on captured stdout, got %q", out)
+	}
+	if errOut != "" {
+		t.Fatalf("expected nothing on stderr, got %q", errOut)
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/syncer"
+	"github.com/takihito/glasp/internal/termio"
 )
 
 // CreateCmd represents the 'create' subcommand.
@@ -91,6 +92,6 @@ func (c *CreateCmd) Run(rc *runContext) error {
 		return err
 	}
 
-	fmt.Fprintf(stdout, "Created project %s\n", project.ScriptId)
+	fmt.Fprintf(termio.Stdout, "Created project %s\n", project.ScriptId)
 	return nil
 }

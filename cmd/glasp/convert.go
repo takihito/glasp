@@ -8,6 +8,7 @@ import (
 
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/syncer"
+	"github.com/takihito/glasp/internal/termio"
 	"github.com/takihito/glasp/internal/transform"
 
 	"google.golang.org/api/script/v1"
@@ -59,9 +60,9 @@ func (c *ConvertCmd) Run(rc *runContext) error {
 		return err
 	}
 	if summary := skips.Summary(); summary != "" {
-		fmt.Fprint(stderr, summary)
+		fmt.Fprint(termio.Stderr, summary)
 	}
-	fmt.Fprintf(stdout, "Converted %d files to %s\n", len(result.Written), result.OutDir)
+	fmt.Fprintf(termio.Stdout, "Converted %d files to %s\n", len(result.Written), result.OutDir)
 	return nil
 }
 

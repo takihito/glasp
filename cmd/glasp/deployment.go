@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"google.golang.org/api/script/v1"
+
+	"github.com/takihito/glasp/internal/termio"
 )
 
 // CreateDeploymentCmd represents the 'create-deployment' subcommand.
@@ -42,13 +44,13 @@ func (c *CreateDeploymentCmd) Run(rc *runContext) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(stdout, "Created deployment %s (version=%d)\n", deployment.DeploymentId, deployConfig.VersionNumber)
+		fmt.Fprintf(termio.Stdout, "Created deployment %s (version=%d)\n", deployment.DeploymentId, deployConfig.VersionNumber)
 	} else {
 		deployment, err = client.UpdateDeployment(rc.Context(), pc.ScriptID, deploymentID, deployConfig)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(stdout, "Updated deployment %s (version=%d)\n", deployment.DeploymentId, deployConfig.VersionNumber)
+		fmt.Fprintf(termio.Stdout, "Updated deployment %s (version=%d)\n", deployment.DeploymentId, deployConfig.VersionNumber)
 	}
 	return printEntryPoints(deployment.EntryPoints)
 }
@@ -88,7 +90,7 @@ func (c *UpdateDeploymentCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Updated deployment %s (version=%d)\n", deployment.DeploymentId, deployConfig.VersionNumber)
+	fmt.Fprintf(termio.Stdout, "Updated deployment %s (version=%d)\n", deployment.DeploymentId, deployConfig.VersionNumber)
 	return printEntryPoints(deployment.EntryPoints)
 }
 
@@ -129,7 +131,7 @@ func (c *ListDeploymentsCmd) Run(rc *runContext) error {
 		return err
 	}
 	if len(deployments) == 0 {
-		fmt.Fprintln(stdout, "No deployments found.")
+		fmt.Fprintln(termio.Stdout, "No deployments found.")
 		return nil
 	}
 	for _, dep := range deployments {
@@ -142,7 +144,7 @@ func (c *ListDeploymentsCmd) Run(rc *runContext) error {
 			versionNumber = dep.DeploymentConfig.VersionNumber
 			description = dep.DeploymentConfig.Description
 		}
-		fmt.Fprintf(stdout, "deploymentId=%s version=%d description=%q\n", dep.DeploymentId, versionNumber, description)
+		fmt.Fprintf(termio.Stdout, "deploymentId=%s version=%d description=%q\n", dep.DeploymentId, versionNumber, description)
 		if err := printEntryPoints(dep.EntryPoints); err != nil {
 			return err
 		}
@@ -175,10 +177,10 @@ func printEntryPoints(entryPoints []*script.EntryPoint) error {
 	if err != nil {
 		return fmt.Errorf("failed to marshal deployment entry points: %w", err)
 	}
-	fmt.Fprintf(stdout, "entryPoints=%s\n", string(entryPointsJSON))
+	fmt.Fprintf(termio.Stdout, "entryPoints=%s\n", string(entryPointsJSON))
 	for _, entry := range entryPoints {
 		if entry != nil && entry.WebApp != nil && strings.TrimSpace(entry.WebApp.Url) != "" {
-			fmt.Fprintf(stdout, "webAppUrl=%s\n", entry.WebApp.Url)
+			fmt.Fprintf(termio.Stdout, "webAppUrl=%s\n", entry.WebApp.Url)
 		}
 	}
 	return nil

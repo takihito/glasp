@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/takihito/glasp/internal/termio"
 )
 
 // RunFunctionCmd represents the 'run-function' subcommand.
@@ -56,7 +58,7 @@ func (c *RunFunctionCmd) Run(rc *runContext) error {
 		}
 		return fmt.Errorf("script execution failed")
 	}
-	return writeRunResult(stdout, op.Response, c.ResultOnly)
+	return writeRunResult(termio.Stdout, op.Response, c.ResultOnly)
 }
 
 // writeRunResult prints the execution response. By default the full
