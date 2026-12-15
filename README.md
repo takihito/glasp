@@ -233,6 +233,22 @@ Auth tokens are stored at `.glasp/access.json` with `0600` permissions. Auth sou
 
 The interactive login always asks Google to show the consent screen (`prompt=consent`) so that a refresh token is issued every time, even for scopes you granted before (e.g. after `glasp logout`, which only deletes the local cache).
 
+The interactive login waits up to 5 minutes for the browser to complete; after that glasp exits with an error and you can run `glasp login` again. Change the limit with `--login-timeout <seconds>` or `GLASP_LOGIN_TIMEOUT` (for example `glasp login --login-timeout 600`; `0` keeps the 5-minute default).
+
+### Non-interactive mode (`--non-interactive`)
+
+When the project cache is missing or can no longer be refreshed, API commands (`push`, `pull`, `run-function`, ...) normally fall back to the interactive browser login. In cron jobs, git hooks, CI, or when glasp is driven by scripts or AI agents, nobody can complete that flow. Pass `--non-interactive` (or set `GLASP_NON_INTERACTIVE=1`) to make glasp fail immediately with exit code 1 instead of printing a login URL or opening a browser:
+
+```bash
+glasp --non-interactive run-function myFunction --result-only
+# Error: interactive login required but non-interactive mode is enabled: no valid cached token at .glasp/access.json; ...
+
+# Or via environment variable
+GLASP_NON_INTERACTIVE=1 glasp push
+```
+
+A valid or refreshable cached token, `--auth`, and `GLASP_AUTH` keep working as usual; `--auth` and `GLASP_AUTH` never start the browser flow in any mode.
+
 ### PKCE (Proof Key for Code Exchange)
 
 The interactive login flow optionally supports PKCE (RFC 7636) to harden the OAuth2 authorization code exchange against code interception attacks. PKCE is opt-in:
@@ -447,6 +463,8 @@ Endpoint reference:
 | `GLASP_USE_PKCE` | `--pkce` (on `login`) | Enable PKCE for the interactive OAuth login flow. Accepts `1`, `true`, etc. (parsed by kong). |
 | `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes` (on `login`) | Also request the `oauthScopes` from `appsscript.json` during login. |
 | `GLASP_AUTH` | `--auth` | Raw `.clasprc.json` content. Used by CI workflows where mounting a file is inconvenient. |
+| `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | Seconds to wait for the browser login to complete before failing. `0` = default (300s). |
+| `GLASP_NON_INTERACTIVE` | `--non-interactive` | Never start the browser login flow; fail with exit code 1 when login is required. |
 | `GLASP_CLIENT_ID` | — | OAuth client ID. Overrides the value baked in at build time via `-ldflags`. |
 | `GLASP_CLIENT_SECRET` | — | OAuth client secret. Overrides the value baked in at build time via `-ldflags`. |
 

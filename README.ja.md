@@ -233,6 +233,22 @@ glasp convert --ts-to-gas src/main.ts  # 特定のファイルを変換
 
 対話型ログインでは、毎回 Google の同意画面を表示させます（`prompt=consent`）。以前に許可したスコープでも（例: ローカルのキャッシュを削除するだけの `glasp logout` の後でも）、毎回リフレッシュトークンが発行されるようにするためです。
 
+対話型ログインは、ブラウザでの操作が終わるのを最大 5 分待ちます。それを過ぎるとエラーで終了するので、`glasp login` をやり直してください。上限は `--login-timeout <秒>` または `GLASP_LOGIN_TIMEOUT` で変えられます（例: `glasp login --login-timeout 600`。`0` を指定すると既定の 5 分になります）。
+
+### 非対話モード（`--non-interactive`）
+
+プロジェクトキャッシュがない場合や、トークンを更新できなくなった場合、API を使うコマンド（`push`、`pull`、`run-function` など）は通常、ブラウザでの対話型ログインに切り替わります。cron、git フック、CI、スクリプトや AI エージェントから glasp を使う場合は、このログインを完了できる人がいません。`--non-interactive`（または `GLASP_NON_INTERACTIVE=1`）を指定すると、ログイン URL の表示やブラウザの起動をせず、すぐに終了コード 1 で終了します。
+
+```bash
+glasp --non-interactive run-function myFunction --result-only
+# Error: interactive login required but non-interactive mode is enabled: no valid cached token at .glasp/access.json; ...
+
+# 環境変数で指定することもできます
+GLASP_NON_INTERACTIVE=1 glasp push
+```
+
+有効な（または更新できる）キャッシュ、`--auth`、`GLASP_AUTH` は、これまでどおり使えます。`--auth` と `GLASP_AUTH` は、どのモードでもブラウザでのログインに切り替わりません。
+
 ### PKCE（Proof Key for Code Exchange）
 
 対話型ログインフローは PKCE（RFC 7636）を任意で有効化できます。OAuth2 認可コード横取り攻撃への対策となります。デフォルトは無効、オプトインで有効化します：
@@ -447,6 +463,8 @@ steps:
 | `GLASP_USE_PKCE` | `--pkce`（`login` 時） | 対話型 OAuth ログインで PKCE を有効化します。`1` / `true` 等を受理（kong が解析）。 |
 | `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes`（`login` 時） | ログイン時に `appsscript.json` の `oauthScopes` も要求します。 |
 | `GLASP_AUTH` | `--auth` | `.clasprc.json` の JSON 文字列をそのまま渡します。ファイルマウントが面倒な CI 環境向け。 |
+| `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | ブラウザでのログインが終わるまで待つ秒数。過ぎるとエラーで終了します。`0` は既定値（300 秒）。 |
+| `GLASP_NON_INTERACTIVE` | `--non-interactive` | ブラウザでのログインを開始せず、ログインが必要なときは終了コード 1 で終了します。 |
 | `GLASP_CLIENT_ID` | — | OAuth クライアント ID。ビルド時に `-ldflags` で埋め込まれた値を上書きします。 |
 | `GLASP_CLIENT_SECRET` | — | OAuth クライアントシークレット。ビルド時の埋め込み値を上書きします。 |
 

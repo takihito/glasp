@@ -208,7 +208,17 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 		return client, nil
 	}
 
-	// Token not found or invalid, perform full OAuth2 flow
+	// Token not found or invalid (or extra scopes requested): the full OAuth2
+	// flow is needed. Fail fast before printing the URL or opening a browser
+	// when the caller forbids interaction.
+	if IsNonInteractive(ctx) {
+		if len(opts.ExtraScopes) > 0 {
+			return nil, fmt.Errorf("%w: requesting additional scopes needs browser login; run 'glasp login --use-project-scopes' interactively", ErrInteractiveLoginRequired)
+		}
+		return nil, fmt.Errorf("%w: no valid cached token at %s; run 'glasp login' interactively, or use --auth or GLASP_AUTH", ErrInteractiveLoginRequired, cacheFile)
+	}
+
+	// Perform full OAuth2 flow
 
 	// Start a local server on a random free port.
 	listener, err := net.Listen("tcp", "localhost:0")
@@ -255,14 +265,19 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 			}
 		}
 	}()
-	fmt.Fprintln(iostreams.Stderr, "Waiting for authentication flow to complete in browser...")
+	timeout := EffectiveLoginTimeout(ctx)
+	fmt.Fprintf(iostreams.Stderr, "Waiting for authentication flow to complete in browser (times out in %s)...\n", timeout)
 
-	// Wait for the auth code or an error
+	// Wait for the auth code, an error, cancellation or the timeout
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
 	var result authCodeResult
 	select {
 	case result = <-resultChan:
 	case <-ctx.Done():
 		return nil, fmt.Errorf("authentication cancelled: %w", ctx.Err())
+	case <-timer.C:
+		return nil, fmt.Errorf("%w after %s; run 'glasp login' to try again", ErrLoginTimeout, timeout)
 	}
 	if result.err != nil {
 		return nil, fmt.Errorf("authentication failed: %w", result.err)

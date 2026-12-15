@@ -86,7 +86,7 @@ func TestInteractiveLoginGuidanceGoesToStderr(t *testing.T) {
 		t.Fatalf("expected nothing on stdout, got %q", outBuf.String())
 	}
 	got := errBuf.String()
-	for _, want := range []string{"PKCE enabled", "Go to the following link in your browser:", "Waiting for authentication flow to complete in browser..."} {
+	for _, want := range []string{"PKCE enabled", "Go to the following link in your browser:", "Waiting for authentication flow to complete in browser (times out in 5m0s)..."} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected %q on stderr, got %q", want, got)
 		}

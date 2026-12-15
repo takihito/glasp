@@ -118,7 +118,29 @@ Start using glasp immediately when migrating from clasp — no re-authentication
 
 1. `--auth` flag (path to `.clasprc.json`)
 2. Project cache (`.glasp/access.json`)
-3. Interactive login flow
+3. Interactive login flow (waits up to 5 minutes for the browser, then fails)
+
+Change the browser wait limit with `--login-timeout` (seconds; `0` = default 300s):
+
+```bash
+glasp login --login-timeout 600
+
+# Or via environment variable
+GLASP_LOGIN_TIMEOUT=600 glasp login
+```
+
+### Non-interactive mode
+
+For cron jobs, git hooks, CI, scripts and AI agents, forbid the browser login fallback so glasp fails immediately (exit code 1) when login is required:
+
+```bash
+glasp --non-interactive push
+
+# Or via environment variable
+GLASP_NON_INTERACTIVE=1 glasp run-function myFunction --result-only
+```
+
+A valid or refreshable cached token, `--auth` and `GLASP_AUTH` keep working.
 
 ## Timeout
 
