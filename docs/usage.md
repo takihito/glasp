@@ -120,7 +120,7 @@ Start using glasp immediately when migrating from clasp — no re-authentication
 2. Project cache (`.glasp/access.json`)
 3. Interactive login flow (waits up to 5 minutes for the browser, then fails)
 
-Change the browser wait limit with `--login-timeout` (seconds; `0` = default 300s):
+Change the browser wait limit with `--login-timeout` (seconds; `0` = default 300s; maximum 1800s / 30 minutes, larger values are capped with a warning):
 
 ```bash
 glasp login --login-timeout 600

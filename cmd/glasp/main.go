@@ -63,6 +63,11 @@ func resolveLoginTimeout(flagSeconds int) time.Duration {
 			"value", flagSeconds, "default", auth.DefaultLoginTimeout.String())
 		return 0
 	}
+	if flagSeconds > int(auth.MaxLoginTimeout/time.Second) {
+		slog.Warn("--login-timeout/GLASP_LOGIN_TIMEOUT value exceeds the maximum; using the maximum",
+			"value", flagSeconds, "max", auth.MaxLoginTimeout.String())
+		return auth.MaxLoginTimeout
+	}
 	return time.Duration(flagSeconds) * time.Second
 }
 
@@ -141,7 +146,7 @@ type CLI struct {
 	NoTimeout        bool                `name:"no-timeout" env:"GLASP_NO_TIMEOUT" help:"Disable HTTP timeout for Script API requests (unlimited). Overrides --timeout and .glasp/config.json."`
 	MaxRetries       int                 `name:"max-retries" env:"GLASP_MAX_RETRIES" help:"Max retry attempts for transient Script API failures (5xx/429/network). Applies only to idempotent commands (push, pull, list-deployments, clone). 0 = use .glasp/config.json value or default (3)."`
 	NoRetries        bool                `name:"no-retries" env:"GLASP_NO_RETRIES" help:"Disable retries for Script API requests. Overrides --max-retries and .glasp/config.json."`
-	LoginTimeout     int                 `name:"login-timeout" env:"GLASP_LOGIN_TIMEOUT" help:"Seconds to wait for the browser login to complete before failing. 0 = default (300s)."`
+	LoginTimeout     int                 `name:"login-timeout" env:"GLASP_LOGIN_TIMEOUT" help:"Seconds to wait for the browser login to complete before failing. 0 = default (300s), max 1800s (30m)."`
 	NonInteractive   bool                `name:"non-interactive" env:"GLASP_NON_INTERACTIVE" help:"Never start the browser-based login flow; fail with an error when login is required (for CI, cron, scripts and agents)."`
 	AllowSymlinks    bool                `name:"allow-symlinks" env:"GLASP_ALLOW_SYMLINKS" help:"Follow symlinked files when collecting local files for push/convert (default: skip them). The link target must still resolve inside rootDir."`
 	Login            LoginCmd            `cmd:"" help:"Log in to Google account."`

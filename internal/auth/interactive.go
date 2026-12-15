@@ -22,6 +22,10 @@ var ErrLoginTimeout = errors.New("timed out waiting for browser authentication")
 // WithLoginTimeout (--login-timeout / GLASP_LOGIN_TIMEOUT).
 const DefaultLoginTimeout = 5 * time.Minute
 
+// MaxLoginTimeout caps any login timeout override, so a misconfigured value
+// cannot keep the callback port open for hours.
+const MaxLoginTimeout = 30 * time.Minute
+
 // loginTimeout is the fallback used when the context carries no override.
 // It is a variable so tests can shorten it.
 var loginTimeout = DefaultLoginTimeout
@@ -39,7 +43,7 @@ func WithLoginTimeout(ctx context.Context, d time.Duration) context.Context {
 // otherwise the default.
 func EffectiveLoginTimeout(ctx context.Context) time.Duration {
 	if d, ok := ctx.Value(loginTimeoutKey{}).(time.Duration); ok && d > 0 {
-		return d
+		return min(d, MaxLoginTimeout)
 	}
 	return loginTimeout
 }

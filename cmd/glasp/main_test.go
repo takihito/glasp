@@ -534,6 +534,16 @@ func TestResolveLoginTimeout(t *testing.T) {
 	if !strings.Contains(out, "--login-timeout/GLASP_LOGIN_TIMEOUT value is negative") {
 		t.Fatalf("expected a warning for a negative value, got log: %q", out)
 	}
+	if got := resolveLoginTimeout(1800); got != 30*time.Minute {
+		t.Fatalf("expected the maximum itself to be accepted, got %s", got)
+	}
+	out = captureLog(t, func() { got = resolveLoginTimeout(1801) })
+	if got != auth.MaxLoginTimeout {
+		t.Fatalf("expected value above the maximum to be capped at %s, got %s", auth.MaxLoginTimeout, got)
+	}
+	if !strings.Contains(out, "exceeds the maximum") {
+		t.Fatalf("expected a warning for a value above the maximum, got log: %q", out)
+	}
 }
 
 func TestLoginTimeoutFlagEnvAndContext(t *testing.T) {

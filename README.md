@@ -233,7 +233,7 @@ Auth tokens are stored at `.glasp/access.json` with `0600` permissions. Auth sou
 
 The interactive login always asks Google to show the consent screen (`prompt=consent`) so that a refresh token is issued every time, even for scopes you granted before (e.g. after `glasp logout`, which only deletes the local cache).
 
-The interactive login waits up to 5 minutes for the browser to complete; after that glasp exits with an error and you can run `glasp login` again. Change the limit with `--login-timeout <seconds>` or `GLASP_LOGIN_TIMEOUT` (for example `glasp login --login-timeout 600`; `0` keeps the 5-minute default).
+The interactive login waits up to 5 minutes for the browser to complete; after that glasp exits with an error and you can run `glasp login` again. Change the limit with `--login-timeout <seconds>` or `GLASP_LOGIN_TIMEOUT` (for example `glasp login --login-timeout 600`; `0` keeps the 5-minute default; the maximum is 1800 seconds (30 minutes), and larger values are capped with a warning).
 
 ### Non-interactive mode (`--non-interactive`)
 
@@ -463,7 +463,7 @@ Endpoint reference:
 | `GLASP_USE_PKCE` | `--pkce` (on `login`) | Enable PKCE for the interactive OAuth login flow. Accepts `1`, `true`, etc. (parsed by kong). |
 | `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes` (on `login`) | Also request the `oauthScopes` from `appsscript.json` during login. |
 | `GLASP_AUTH` | `--auth` | Raw `.clasprc.json` content. Used by CI workflows where mounting a file is inconvenient. |
-| `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | Seconds to wait for the browser login to complete before failing. `0` = default (300s). |
+| `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | Seconds to wait for the browser login to complete before failing. `0` = default (300s); maximum 1800s (30m), larger values are capped. |
 | `GLASP_NON_INTERACTIVE` | `--non-interactive` | Never start the browser login flow; fail with exit code 1 when login is required. |
 | `GLASP_CLIENT_ID` | — | OAuth client ID. Overrides the value baked in at build time via `-ldflags`. |
 | `GLASP_CLIENT_SECRET` | — | OAuth client secret. Overrides the value baked in at build time via `-ldflags`. |

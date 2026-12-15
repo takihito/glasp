@@ -190,6 +190,9 @@ func TestEffectiveLoginTimeout(t *testing.T) {
 			t.Fatalf("expected non-positive %s to keep the default, got %s", d, got)
 		}
 	}
+	if got := EffectiveLoginTimeout(WithLoginTimeout(ctx, 2*time.Hour)); got != MaxLoginTimeout {
+		t.Fatalf("expected override above the maximum to be capped at %s, got %s", MaxLoginTimeout, got)
+	}
 }
 
 func TestInteractiveLoginTimeoutFromContext(t *testing.T) {

@@ -233,7 +233,7 @@ glasp convert --ts-to-gas src/main.ts  # 特定のファイルを変換
 
 対話型ログインでは、毎回 Google の同意画面を表示させます（`prompt=consent`）。以前に許可したスコープでも（例: ローカルのキャッシュを削除するだけの `glasp logout` の後でも）、毎回リフレッシュトークンが発行されるようにするためです。
 
-対話型ログインは、ブラウザでの操作が終わるのを最大 5 分待ちます。それを過ぎるとエラーで終了するので、`glasp login` をやり直してください。上限は `--login-timeout <秒>` または `GLASP_LOGIN_TIMEOUT` で変えられます（例: `glasp login --login-timeout 600`。`0` を指定すると既定の 5 分になります）。
+対話型ログインは、ブラウザでの操作が終わるのを最大 5 分待ちます。それを過ぎるとエラーで終了するので、`glasp login` をやり直してください。上限は `--login-timeout <秒>` または `GLASP_LOGIN_TIMEOUT` で変えられます（例: `glasp login --login-timeout 600`。`0` を指定すると既定の 5 分になります。上限は 1800 秒（30 分）で、それより大きい値は警告を出して 30 分に切り詰めます）。
 
 ### 非対話モード（`--non-interactive`）
 
@@ -463,7 +463,7 @@ steps:
 | `GLASP_USE_PKCE` | `--pkce`（`login` 時） | 対話型 OAuth ログインで PKCE を有効化します。`1` / `true` 等を受理（kong が解析）。 |
 | `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes`（`login` 時） | ログイン時に `appsscript.json` の `oauthScopes` も要求します。 |
 | `GLASP_AUTH` | `--auth` | `.clasprc.json` の JSON 文字列をそのまま渡します。ファイルマウントが面倒な CI 環境向け。 |
-| `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | ブラウザでのログインが終わるまで待つ秒数。過ぎるとエラーで終了します。`0` は既定値（300 秒）。 |
+| `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | ブラウザでのログインが終わるまで待つ秒数。過ぎるとエラーで終了します。`0` は既定値（300 秒）。最大 1800 秒（30 分）で、超える値は 30 分に切り詰めます。 |
 | `GLASP_NON_INTERACTIVE` | `--non-interactive` | ブラウザでのログインを開始せず、ログインが必要なときは終了コード 1 で終了します。 |
 | `GLASP_CLIENT_ID` | — | OAuth クライアント ID。ビルド時に `-ldflags` で埋め込まれた値を上書きします。 |
 | `GLASP_CLIENT_SECRET` | — | OAuth クライアントシークレット。ビルド時の埋め込み値を上書きします。 |
