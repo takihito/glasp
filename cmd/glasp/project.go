@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/syncer"
 )
 
@@ -102,7 +103,7 @@ func isStandaloneCreateType(projectType string) bool {
 // findExistingProjectRoot locates the nearest .clasp.json by searching upward
 // from the current directory. Returns an error if no .clasp.json is found.
 // When the project root differs from the current directory, the resolved path
-// is printed to stdout so users know which directory glasp is operating from.
+// is printed to stderr so users know which directory glasp is operating from.
 func findExistingProjectRoot() (string, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -116,7 +117,7 @@ func findExistingProjectRoot() (string, error) {
 		return "", fmt.Errorf(".clasp.json not found in current directory or any parent directory")
 	}
 	if filepath.Clean(root) != filepath.Clean(cwd) {
-		fmt.Fprintf(stderr, "Project root: %s\n", root)
+		fmt.Fprintf(iostreams.Stderr, "Project root: %s\n", root)
 	}
 	return root, nil
 }

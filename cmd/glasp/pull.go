@@ -5,6 +5,7 @@ import (
 
 	"github.com/takihito/glasp/internal/archive"
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/syncer"
 	"github.com/takihito/glasp/internal/transform"
 )
@@ -41,7 +42,7 @@ func (c *PullCmd) Run(rc *runContext) error {
 	}
 	rc.setArchiveMeta(archiveEnabled, "pull")
 	if c.DryRun {
-		fmt.Fprintf(stdout, "Dry run pull for project %s (convert=%s): skipped API fetch and local file writes\n", scriptID, dryRunConvertLabelForPull(fileExtension))
+		fmt.Fprintf(iostreams.Stdout, "Dry run pull for project %s (convert=%s): skipped API fetch and local file writes\n", scriptID, dryRunConvertLabelForPull(fileExtension))
 		return nil
 	}
 	client, err := newProjectScriptClient(rc.Context(), projectRoot, authPath, rc.HTTPTimeout(), rc.HTTPRetries())
@@ -71,12 +72,12 @@ func (c *PullCmd) Run(rc *runContext) error {
 			return err
 		}
 		rc.setArchivePath(archiveRoot)
-		fmt.Fprintf(stdout, "Archived pull to %s\n", archiveRoot)
+		fmt.Fprintf(iostreams.Stderr, "Archived pull to %s\n", archiveRoot)
 	}
 	if _, err := syncer.ApplyRemoteContent(opts, workingContent); err != nil {
 		return err
 	}
 
-	fmt.Fprintf(stdout, "Pulled project %s\n", scriptID)
+	fmt.Fprintf(iostreams.Stdout, "Pulled project %s\n", scriptID)
 	return nil
 }

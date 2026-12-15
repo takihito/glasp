@@ -13,19 +13,18 @@ import (
 	"github.com/takihito/glasp/internal/browser"
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/history"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/transform"
 
 	"github.com/alecthomas/kong"
 )
 
 var (
-	newScriptClientWithCacheAuthFn           = newScriptClientWithCachePathAndAuth
-	transformConvertFn                       = transform.Convert
-	convertPulledContentFn                   = convertPulledContent
-	openURLFn                                = browser.Open
-	marshalJSONFn                            = json.Marshal
-	stdout                         io.Writer = os.Stdout
-	stderr                         io.Writer = os.Stderr
+	newScriptClientWithCacheAuthFn = newScriptClientWithCachePathAndAuth
+	transformConvertFn             = transform.Convert
+	convertPulledContentFn         = convertPulledContent
+	openURLFn                      = browser.Open
+	marshalJSONFn                  = json.Marshal
 )
 
 type runArchiveMeta struct {
@@ -150,10 +149,10 @@ func main() {
 	// re-parsing os.Args ourselves. kong.Parse exits the process on a parse
 	// error, so the selection is always valid here.
 	commandName := selectedCommandName(parsed)
-	slog.SetDefault(slog.New(newLogHandler(stderr, cli.LogLevel, cli.LogFormat)))
+	slog.SetDefault(slog.New(newLogHandler(iostreams.Stderr, cli.LogLevel, cli.LogFormat)))
 	if dir := strings.TrimSpace(cli.Dir); dir != "" {
 		if err := os.Chdir(dir); err != nil {
-			fmt.Fprintf(stderr, "Error: failed to change directory to %q: %v\n", dir, err)
+			fmt.Fprintf(iostreams.Stderr, "Error: failed to change directory to %q: %v\n", dir, err)
 			os.Exit(1)
 		}
 	}
@@ -175,7 +174,7 @@ func main() {
 	err := parsed.Run(rc)
 	recordRunHistory(rawArgs, commandName, time.Since(start), err, rc.archiveMeta())
 	if err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n", err)
+		fmt.Fprintf(iostreams.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 }

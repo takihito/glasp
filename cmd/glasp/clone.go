@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/takihito/glasp/internal/config"
+	"github.com/takihito/glasp/internal/iostreams"
 	"github.com/takihito/glasp/internal/syncer"
 )
 
@@ -84,6 +85,6 @@ func (c *CloneCmd) Run(rc *runContext) error {
 		return err
 	}
 
-	fmt.Fprintf(stdout, "Cloned project %s\n", scriptID)
+	fmt.Fprintf(iostreams.Stdout, "Cloned project %s\n", scriptID)
 	return nil
 }
