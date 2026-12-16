@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/takihito/glasp/internal/auth"
 	"github.com/takihito/glasp/internal/config"
 	"github.com/takihito/glasp/internal/history"
 	"github.com/takihito/glasp/internal/iostreams"
@@ -458,4 +459,132 @@ func TestCaptureOutputIncludesAuthPackageOutput(t *testing.T) {
 	if errOut != "" {
 		t.Fatalf("expected nothing on stderr, got %q", errOut)
 	}
+}
+
+func TestNonInteractiveFlagAndEnvParse(t *testing.T) {
+	parse := func(t *testing.T, args ...string) CLI {
+		t.Helper()
+		var cli CLI
+		parser, err := kong.New(&cli)
+		if err != nil {
+			t.Fatalf("failed to build parser: %v", err)
+		}
+		if _, err := parser.Parse(args); err != nil {
+			t.Fatalf("parse failed: %v", err)
+		}
+		return cli
+	}
+
+	t.Run("default", func(t *testing.T) {
+		unsetEnv(t, "GLASP_NON_INTERACTIVE")
+		if parse(t, "push").NonInteractive {
+			t.Fatalf("expected interactive by default")
+		}
+	})
+	t.Run("flag", func(t *testing.T) {
+		unsetEnv(t, "GLASP_NON_INTERACTIVE")
+		if !parse(t, "--non-interactive", "run-function", "f").NonInteractive {
+			t.Fatalf("expected --non-interactive to enable it")
+		}
+	})
+	t.Run("env", func(t *testing.T) {
+		t.Setenv("GLASP_NON_INTERACTIVE", "1")
+		if !parse(t, "push").NonInteractive {
+			t.Fatalf("expected GLASP_NON_INTERACTIVE=1 to enable it")
+		}
+	})
+}
+
+func TestNewBaseContextCarriesNonInteractive(t *testing.T) {
+	if !auth.IsNonInteractive(newBaseContext(true, 0)) {
+		t.Fatalf("expected non-interactive context")
+	}
+	if auth.IsNonInteractive(newBaseContext(false, 0)) {
+		t.Fatalf("expected interactive context")
+	}
+	rc := &runContext{ctx: newBaseContext(true, 0)}
+	if !auth.IsNonInteractive(rc.Context()) {
+		t.Fatalf("expected runContext to expose the non-interactive context")
+	}
+}
+
+// unsetEnv removes key for the duration of the test and restores it after.
+// kong rejects a bool env var that is set to an empty string, so tests must
+// unset it rather than set it to "".
+func unsetEnv(t *testing.T, key string) {
+	t.Helper()
+	t.Setenv(key, "") // registers restoration of the original value
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatalf("unsetenv %s: %v", key, err)
+	}
+}
+
+func TestResolveLoginTimeout(t *testing.T) {
+	if got := resolveLoginTimeout(0); got != 0 {
+		t.Fatalf("expected 0 (keep auth default), got %s", got)
+	}
+	if got := resolveLoginTimeout(90); got != 90*time.Second {
+		t.Fatalf("expected 90s, got %s", got)
+	}
+	var got time.Duration
+	out := captureLog(t, func() { got = resolveLoginTimeout(-5) })
+	if got != 0 {
+		t.Fatalf("expected negative value to keep auth default, got %s", got)
+	}
+	if !strings.Contains(out, "--login-timeout/GLASP_LOGIN_TIMEOUT value is negative") {
+		t.Fatalf("expected a warning for a negative value, got log: %q", out)
+	}
+	if got := resolveLoginTimeout(1800); got != 30*time.Minute {
+		t.Fatalf("expected the maximum itself to be accepted, got %s", got)
+	}
+	out = captureLog(t, func() { got = resolveLoginTimeout(1801) })
+	if got != auth.MaxLoginTimeout {
+		t.Fatalf("expected value above the maximum to be capped at %s, got %s", auth.MaxLoginTimeout, got)
+	}
+	if !strings.Contains(out, "exceeds the maximum") {
+		t.Fatalf("expected a warning for a value above the maximum, got log: %q", out)
+	}
+}
+
+func TestLoginTimeoutFlagEnvAndContext(t *testing.T) {
+	parse := func(t *testing.T, args ...string) CLI {
+		t.Helper()
+		var cli CLI
+		parser, err := kong.New(&cli)
+		if err != nil {
+			t.Fatalf("failed to build parser: %v", err)
+		}
+		if _, err := parser.Parse(args); err != nil {
+			t.Fatalf("parse failed: %v", err)
+		}
+		return cli
+	}
+
+	t.Run("flag", func(t *testing.T) {
+		unsetEnv(t, "GLASP_LOGIN_TIMEOUT")
+		cli := parse(t, "--login-timeout", "120", "login")
+		if cli.LoginTimeout != 120 {
+			t.Fatalf("expected 120, got %d", cli.LoginTimeout)
+		}
+		ctx := newBaseContext(cli.NonInteractive, resolveLoginTimeout(cli.LoginTimeout))
+		if got := auth.EffectiveLoginTimeout(ctx); got != 2*time.Minute {
+			t.Fatalf("expected 2m in context, got %s", got)
+		}
+	})
+	t.Run("env", func(t *testing.T) {
+		t.Setenv("GLASP_LOGIN_TIMEOUT", "30")
+		cli := parse(t, "push")
+		ctx := newBaseContext(cli.NonInteractive, resolveLoginTimeout(cli.LoginTimeout))
+		if got := auth.EffectiveLoginTimeout(ctx); got != 30*time.Second {
+			t.Fatalf("expected 30s in context, got %s", got)
+		}
+	})
+	t.Run("default", func(t *testing.T) {
+		unsetEnv(t, "GLASP_LOGIN_TIMEOUT")
+		cli := parse(t, "push")
+		ctx := newBaseContext(cli.NonInteractive, resolveLoginTimeout(cli.LoginTimeout))
+		if got := auth.EffectiveLoginTimeout(ctx); got != auth.DefaultLoginTimeout {
+			t.Fatalf("expected default %s, got %s", auth.DefaultLoginTimeout, got)
+		}
+	})
 }
