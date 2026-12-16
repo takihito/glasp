@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.0.0](https://github.com/takihito/glasp/compare/v0.5.4...v1.0.0) - 2026-12-16
+
+- feat(run-function): add --result-only to print only the return value by @takihito in https://github.com/takihito/glasp/pull/249
+- fix: send progress, warning and auth messages to stderr by @takihito in https://github.com/takihito/glasp/pull/251
+- build(deps): bump golang.org/x/sys from 0.50.0 to 0.51.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/252
+- build(deps): bump google.golang.org/api from 0.317.0 to 0.318.0 by @dependabot[bot] in https://github.com/takihito/glasp/pull/253
+- build(deps): bump the codeql-action group with 4 updates by @dependabot[bot] in https://github.com/takihito/glasp/pull/254
+- feat(auth): add --non-interactive and a browser login timeout (--login-timeout) by @takihito in https://github.com/takihito/glasp/pull/255
+
 ## [v0.5.4](https://github.com/takihito/glasp/compare/v0.5.3...v0.5.4) - 2026-12-08
 
 - feat(config): create .glasp/.gitignore to keep tokens out of Git by @takihito in https://github.com/takihito/glasp/pull/223
