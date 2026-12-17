@@ -56,6 +56,8 @@ func TestTokenRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
+	// Close it so saveToken can replace it (Windows cannot rename over an open file).
+	_ = tmpFile.Close()
 	defer os.Remove(tmpFile.Name())
 
 	originalTokenCacheFile := tokenCacheFile

@@ -47,7 +47,13 @@ func TestTokenCacheFile(t *testing.T) {
 	if !strings.HasSuffix(filepath.Clean(actualPath), filepath.FromSlash(".glasp/access.json")) {
 		t.Errorf("Expected token cache file to end with .glasp/access.json, got %s", actualPath)
 	}
-	if !strings.HasPrefix(filepath.Clean(actualPath), filepath.Clean(resolvedRoot)) {
+	// Resolve the project root the path names too: on Windows the working
+	// directory can come back as a short (8.3) path such as RUNNER~1.
+	actualRoot, err := filepath.EvalSymlinks(filepath.Dir(filepath.Dir(actualPath)))
+	if err != nil {
+		t.Fatalf("failed to resolve the cache file's project root: %v", err)
+	}
+	if actualRoot != filepath.Clean(resolvedRoot) {
 		t.Errorf("Expected token cache file to be under %s, got %s", resolvedRoot, actualPath)
 	}
 }
@@ -80,7 +86,9 @@ func TestSaveLoadToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
-	defer os.Remove(tmpFile.Name()) // Clean up the temp file
+	// Close it so saveToken can replace it (Windows cannot rename over an open file).
+	_ = tmpFile.Close()
+	defer os.Remove(tmpFile.Name())
 
 	testToken := &oauth2.Token{
 		AccessToken:  "test_access_token",

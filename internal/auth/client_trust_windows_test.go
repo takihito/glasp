@@ -14,6 +14,8 @@ import (
 const plantedClient = `{"installed":{"client_id":"planted-id","client_secret":"planted-secret"}}`
 
 // A file checked out by Git inherits its folder's ACL, as os.WriteFile does.
+// Depending on the shell it is refused for the inherited ACL or, when the
+// process is elevated (files are then owned by Administrators), for its owner.
 func TestConfigForProjectRejectsSavedClientWithInheritedACL(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, ".glasp"), 0700); err != nil {
@@ -24,8 +26,8 @@ func TestConfigForProjectRejectsSavedClientWithInheritedACL(t *testing.T) {
 	}
 
 	_, err := ConfigForProject(root)
-	if err == nil || !strings.Contains(err.Error(), "inherits its access rules") {
-		t.Fatalf("expected an ACL error, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "only files written by 'glasp login --creds' are trusted") {
+		t.Fatalf("expected the planted client to be refused, got %v", err)
 	}
 }
 
