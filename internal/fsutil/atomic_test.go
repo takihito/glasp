@@ -113,3 +113,44 @@ func TestWriteFileAtomicFailsForMissingDir(t *testing.T) {
 		t.Fatal("expected error for missing parent directory")
 	}
 }
+
+func TestWriteFileAtomicPreparedRunsHookBeforeWrite(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "file.txt")
+	var seen string
+	err := WriteFileAtomicPrepared(path, []byte("data"), 0600, func(tempPath string) error {
+		if filepath.Dir(tempPath) != dir {
+			t.Errorf("temp file %s is not next to %s", tempPath, path)
+		}
+		data, err := os.ReadFile(tempPath)
+		if err != nil {
+			return err
+		}
+		seen = string(data)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("WriteFileAtomicPrepared failed: %v", err)
+	}
+	if seen != "" {
+		t.Fatalf("prepare ran after data was written: saw %q", seen)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "data" {
+		t.Fatalf("expected 'data', got %q", data)
+	}
+}
+
+func TestWriteFileAtomicPreparedHookErrorLeavesNothing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "file.txt")
+	err := WriteFileAtomicPrepared(path, []byte("data"), 0600, func(string) error {
+		return os.ErrPermission
+	})
+	if err == nil {
+		t.Fatal("expected the hook error to be returned")
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 0 {
+		t.Fatalf("expected no files after a failed prepare, got %v", entries)
+	}
+}

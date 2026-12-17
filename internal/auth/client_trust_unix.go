@@ -23,3 +23,9 @@ func checkSavedClientTrusted(path string, info os.FileInfo) error {
 	}
 	return nil
 }
+
+// restrictToCurrentUser has nothing to add on Unix: the 0600 mode set when
+// the file is created already limits it to the current user.
+func restrictToCurrentUser(string) error {
+	return nil
+}

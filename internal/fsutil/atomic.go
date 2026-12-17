@@ -20,6 +20,14 @@ import (
 // path is a symlink, the rename replaces the symlink itself, not the file it
 // points at (os.Rename never follows symlinks).
 func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
+	return WriteFileAtomicPrepared(path, data, perm, nil)
+}
+
+// WriteFileAtomicPrepared is WriteFileAtomic with a hook: prepare, if not nil,
+// runs on the temporary file after perm is applied and before any data is
+// written, so access restrictions it sets (such as a Windows ACL) are in place
+// before the content exists and carry over to path with the rename.
+func WriteFileAtomicPrepared(path string, data []byte, perm os.FileMode, prepare func(tempPath string) error) error {
 	dir := filepath.Dir(path)
 	tempFile, err := os.CreateTemp(dir, ".glasp-tmp-*")
 	if err != nil {
@@ -32,6 +40,12 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	if err := tempFile.Chmod(perm); err != nil {
 		_ = tempFile.Close()
 		return fmt.Errorf("failed to set temp file permissions: %w", err)
+	}
+	if prepare != nil {
+		if err := prepare(tempPath); err != nil {
+			_ = tempFile.Close()
+			return fmt.Errorf("failed to prepare temp file: %w", err)
+		}
 	}
 	if _, err := tempFile.Write(data); err != nil {
 		_ = tempFile.Close()

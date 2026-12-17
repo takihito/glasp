@@ -126,8 +126,12 @@ func TestConfigForProjectReportsUnusableSavedClient(t *testing.T) {
 	if err := os.WriteFile(ClientSecretPath(root), []byte(`{`), 0600); err != nil {
 		t.Fatalf("write failed: %v", err)
 	}
+	// Pass the trust check (a no-op on Unix) so the content is what fails.
+	if err := restrictToCurrentUser(ClientSecretPath(root)); err != nil {
+		t.Fatalf("restrictToCurrentUser failed: %v", err)
+	}
 	_, err := ConfigForProject(root)
-	if err == nil || !strings.Contains(err.Error(), "--creds") {
+	if err == nil || !strings.Contains(err.Error(), "unusable") || !strings.Contains(err.Error(), "--creds") {
 		t.Fatalf("expected guidance to run login --creds again, got %v", err)
 	}
 }

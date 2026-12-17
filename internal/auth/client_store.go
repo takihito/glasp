@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"github.com/takihito/glasp/internal/fsutil"
 	"github.com/takihito/glasp/internal/iostreams"
 )
 
@@ -145,7 +146,7 @@ func SaveProjectClient(projectRoot string, cfg *oauth2.Config) error {
 		return err
 	}
 	fmt.Fprintf(iostreams.Stderr, "Saving OAuth client to: %s\n", path)
-	if err := writePrivateFileAtomically(path, append(data, '\n')); err != nil {
+	if err := fsutil.WriteFileAtomicPrepared(path, append(data, '\n'), 0600, restrictToCurrentUser); err != nil {
 		return fmt.Errorf("failed to save OAuth client: %w", err)
 	}
 	return nil
