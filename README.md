@@ -328,6 +328,7 @@ glasp run-function myFunction
 - The client must be of type **Desktop app** (the JSON has an `installed` key). "Web application" clients are rejected, because glasp receives the OAuth callback on a random localhost port.
 - It always performs a fresh login, even when a token is cached.
 - After a successful login, only the client ID and secret are saved to `.glasp/client_secret.json` (`0600`). Later commands (`push`, `pull`, `run-function`, `login --use-project-scopes`, ...) use this client automatically, so you do not need `--creds` or `GLASP_CLIENT_*` again. If the login fails, the previously saved client is kept.
+- glasp only trusts a saved client file it wrote for you: on macOS and Linux the file must be a regular file owned by you with mode `0600`, otherwise commands stop with an error. A `client_secret.json` checked out from a repository (Git creates files as `0644`) is therefore never used. Commands that use the saved client print its ID (shortened) on stderr.
 - `glasp logout` deletes the token but keeps `.glasp/client_secret.json`, so the next `glasp login` uses the same client. Delete the file to stop using it.
 - Unlike clasp, which saves the client in `~/.clasprc.json`, glasp saves it per project. Run `glasp login --creds` in each project, and again after rotating the client secret.
 - It cannot be combined with `--auth`. With `--non-interactive` it fails, because a fresh login needs the browser.

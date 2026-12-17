@@ -105,17 +105,24 @@ func ConfigForProject(projectRoot string) (*oauth2.Config, error) {
 // ConfigForProject.
 func configForCacheFile(cacheFile string) (*oauth2.Config, error) {
 	path := clientSecretPathForCache(cacheFile)
-	if _, err := os.Stat(path); err != nil {
+	info, err := os.Lstat(path)
+	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return configFn()
 		}
 		return nil, fmt.Errorf("failed to check saved OAuth client %s: %w", path, err)
 	}
-	warnIfWorldOrGroupReadable(path)
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("saved OAuth client %s is not a regular file; run 'glasp login --creds <client_secret.json>' again, or delete it", path)
+	}
+	if err := checkSavedClientTrusted(path, info); err != nil {
+		return nil, err
+	}
 	cfg, err := LoadClientSecretFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("saved OAuth client is unusable (run 'glasp login --creds <client_secret.json>' again): %w", err)
 	}
+	fmt.Fprintf(iostreams.Stderr, "Using OAuth client %s from %s\n", maskClientID(cfg.ClientID), path)
 	return cfg, nil
 }
 
