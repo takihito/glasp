@@ -31,12 +31,12 @@ func TestCachedTokenNoticeGoesToStderr(t *testing.T) {
 	}
 	cacheFile := filepath.Join(t.TempDir(), "token.json")
 	outBuf, errBuf := captureAuthOutput(t)
-	if err := saveToken(cacheFile, &oauth2.Token{
+	if err := saveTokenForClient(cacheFile, &oauth2.Token{
 		AccessToken: "cached-access",
 		TokenType:   "Bearer",
 		Expiry:      time.Now().Add(time.Hour),
-	}); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	}, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	if _, ok, err := clientFromCachedToken(context.Background(), cfg, cacheFile); err != nil || !ok {

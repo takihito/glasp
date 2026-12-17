@@ -56,7 +56,7 @@ func TestTokenRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
-	// Close it so saveToken can replace it (Windows cannot rename over an open file).
+	// Close it so saveTokenForClient can replace it (Windows cannot rename over an open file).
 	_ = tmpFile.Close()
 	defer os.Remove(tmpFile.Name())
 
@@ -73,7 +73,7 @@ func TestTokenRefresh(t *testing.T) {
 		RefreshToken: "test-refresh-token",
 		Expiry:       time.Now().Add(-1 * time.Hour), // Expired
 	}
-	if err := saveToken(tmpFile.Name(), expiredToken); err != nil {
+	if err := saveTokenForClient(tmpFile.Name(), expiredToken, ""); err != nil {
 		t.Fatalf("Failed to save initial token: %v", err)
 	}
 

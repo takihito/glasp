@@ -86,7 +86,7 @@ func TestSaveLoadToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
-	// Close it so saveToken can replace it (Windows cannot rename over an open file).
+	// Close it so saveTokenForClient can replace it (Windows cannot rename over an open file).
 	_ = tmpFile.Close()
 	defer os.Remove(tmpFile.Name())
 
@@ -98,9 +98,9 @@ func TestSaveLoadToken(t *testing.T) {
 	}
 
 	// Test saving the token (no client credentials stored)
-	err = saveToken(tmpFile.Name(), testToken)
+	err = saveTokenForClient(tmpFile.Name(), testToken, "")
 	if err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	// Test loading the token
@@ -148,8 +148,8 @@ func TestLoadTokenWarnsOnWorldReadablePermissions(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "access.json")
 	token := &oauth2.Token{AccessToken: "at", RefreshToken: "rt"}
-	if err := saveToken(file, token); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	if err := saveTokenForClient(file, token, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 	if err := os.Chmod(file, 0644); err != nil {
 		t.Fatalf("Chmod failed: %v", err)
@@ -172,8 +172,8 @@ func TestLoadTokenNoWarningForPrivatePermissions(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "access.json")
 	token := &oauth2.Token{AccessToken: "at", RefreshToken: "rt"}
-	if err := saveToken(file, token); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	if err := saveTokenForClient(file, token, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	logOutput := captureLog(t, func() {

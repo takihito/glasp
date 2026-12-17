@@ -69,12 +69,6 @@ func tokenFileJSON(token *oauth2.Token, clientID string) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-// saveToken saves the token to a file, overwriting any existing file. No
-// OAuth client ID is recorded; see saveTokenForClient.
-func saveToken(file string, token *oauth2.Token) error {
-	return saveTokenForClient(file, token, "")
-}
-
 // saveTokenForClient saves the token together with the ID of the OAuth client
 // that issued it, overwriting any existing file.
 func saveTokenForClient(file string, token *oauth2.Token, clientID string) error {
@@ -120,7 +114,7 @@ func saveTokenExclusive(file string, token *oauth2.Token) error {
 // file is readable by users other than its owner. This file holds an OAuth
 // access/refresh token, so an over-permissive mode (e.g. left behind by an
 // umask, or restored from an archive/backup that didn't preserve 0600)
-// exposes it to other local users; saveToken/saveTokenExclusive already
+// exposes it to other local users; saveTokenForClient/saveTokenExclusive already
 // write it as 0600, so a mismatch here means something outside glasp
 // widened it. Windows permission bits don't map onto the POSIX rwx model
 // this checks, so the check is skipped there.

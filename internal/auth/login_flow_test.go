@@ -231,12 +231,12 @@ func TestLoginWithCachePathExtraScopesBypassesCacheAndRequestsScopes(t *testing.
 	}
 	cacheFile := filepath.Join(t.TempDir(), "token.json")
 	// A valid, unexpired cached token would normally short-circuit the flow.
-	if err := saveToken(cacheFile, &oauth2.Token{
+	if err := saveTokenForClient(cacheFile, &oauth2.Token{
 		AccessToken: "cached-access",
 		TokenType:   "Bearer",
 		Expiry:      time.Now().Add(time.Hour),
-	}); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	}, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	authURLCh := make(chan string, 1)
