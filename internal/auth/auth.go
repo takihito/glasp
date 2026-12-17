@@ -156,6 +156,7 @@ func Logout() error {
 
 	if _, err := os.Stat(cacheFile); os.IsNotExist(err) {
 		fmt.Fprintf(iostreams.Stdout, "No cached token found at %s. Already logged out.\n", cacheFile)
+		noteKeptClient(cacheFile)
 		return nil
 	}
 
@@ -164,5 +165,16 @@ func Logout() error {
 	}
 
 	fmt.Fprintf(iostreams.Stdout, "Successfully logged out. Removed %s\n", cacheFile)
+	noteKeptClient(cacheFile)
 	return nil
+}
+
+// noteKeptClient tells the user that logout keeps the OAuth client saved by
+// `glasp login --creds`, so the next `glasp login` reuses it without --creds.
+func noteKeptClient(cacheFile string) {
+	path := clientSecretPathForCache(cacheFile)
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	fmt.Fprintf(iostreams.Stderr, "Kept the OAuth client saved by 'glasp login --creds' at %s; the next 'glasp login' uses it. Delete the file to stop using it.\n", path)
 }

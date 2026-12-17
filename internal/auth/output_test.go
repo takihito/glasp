@@ -39,7 +39,7 @@ func TestCachedTokenNoticeGoesToStderr(t *testing.T) {
 		t.Fatalf("saveToken failed: %v", err)
 	}
 
-	if _, ok := clientFromCachedToken(context.Background(), cfg, cacheFile); !ok {
+	if _, ok, err := clientFromCachedToken(context.Background(), cfg, cacheFile); err != nil || !ok {
 		t.Fatalf("expected cached token to be usable")
 	}
 	if outBuf.Len() != 0 {

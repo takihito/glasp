@@ -48,10 +48,14 @@ func ensureTokenCacheDir(file string) error {
 }
 
 // tokenFileJSON renders the token in .clasprc.json-compatible format.
-// Only token data is persisted; OAuth client credentials are never cached
-// to avoid creating a long-lived secret store in the project directory.
-func tokenFileJSON(token *oauth2.Token) ([]byte, error) {
+// Only token data and, when known, the ID of the OAuth client that issued it
+// (clientId) are persisted. The client secret is never written here: a client
+// given with `glasp login --creds` is kept separately in
+// .glasp/client_secret.json (see client_store.go). The recorded client ID lets
+// later commands detect that they would refresh the token with another client.
+func tokenFileJSON(token *oauth2.Token, clientID string) ([]byte, error) {
 	payload := authFilePayload{}
+	payload.ClientID = strings.TrimSpace(clientID)
 	payload.Token.AccessToken = token.AccessToken
 	payload.Token.RefreshToken = token.RefreshToken
 	payload.Token.TokenType = token.TokenType
@@ -65,13 +69,20 @@ func tokenFileJSON(token *oauth2.Token) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-// saveToken saves the token to a file, overwriting any existing file.
+// saveToken saves the token to a file, overwriting any existing file. No
+// OAuth client ID is recorded; see saveTokenForClient.
 func saveToken(file string, token *oauth2.Token) error {
+	return saveTokenForClient(file, token, "")
+}
+
+// saveTokenForClient saves the token together with the ID of the OAuth client
+// that issued it, overwriting any existing file.
+func saveTokenForClient(file string, token *oauth2.Token, clientID string) error {
 	fmt.Fprintf(iostreams.Stderr, "Saving credential file to: %s\n", file)
 	if err := ensureTokenCacheDir(file); err != nil {
 		return err
 	}
-	data, err := tokenFileJSON(token)
+	data, err := tokenFileJSON(token, clientID)
 	if err != nil {
 		return err
 	}
@@ -94,7 +105,7 @@ func saveTokenExclusive(file string, token *oauth2.Token) error {
 	}
 	defer f.Close()
 
-	data, err := tokenFileJSON(token)
+	data, err := tokenFileJSON(token, "")
 	if err != nil {
 		return err
 	}
@@ -157,6 +168,21 @@ func loadToken(file string) (token *oauth2.Token, clientID, clientSecret string,
 		return nil, "", "", fmt.Errorf("failed to decode token from file: %w", err)
 	}
 	return &legacyToken, "", "", nil
+}
+
+// recordedClientID returns the OAuth client ID recorded in a token cache file
+// (the clientId field written by saveTokenForClient), or "" when the file has
+// none or cannot be read.
+func recordedClientID(file string) string {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return ""
+	}
+	var payload authFilePayload
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(payload.ClientID)
 }
 
 // persistingTokenSource wraps a TokenSource and writes refreshed tokens back

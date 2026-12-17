@@ -158,6 +158,7 @@ glasp 固有のディレクトリ（自動作成、push 対象から除外）：
 | ファイル | 説明 |
 |---------|------|
 | `access.json` | OAuth トークンキャッシュ（パーミッション 0600） |
+| `client_secret.json` | `glasp login --creds` で保存した OAuth クライアント（パーミッション 0600。`logout` では消えません） |
 | `config.json` | glasp 固有の設定（アーカイブ設定等） |
 | `history.jsonl` | コマンド実行履歴（JSON Lines 形式） |
 | `archive/` | push/pull のアーカイブ |
@@ -165,7 +166,7 @@ glasp 固有のディレクトリ（自動作成、push 対象から除外）：
 
 `.glasp/` ディレクトリはパーミッション `0700` で作成されます。初回作成時に glasp が自動的に `.claspignore` に `.glasp/` を追加するため、clasp が glasp の内部ファイルを push することを防ぎます。
 
-また glasp は `.glasp/.gitignore` を（存在しない場合に）作成し、OAuth トークンキャッシュ（`access.json`）、履歴、アーカイブが Git にコミットされないようにします。`config.json` は共有できるよう対象外にしています。旧バージョンで作成された `.glasp/` にも、そのプロジェクトで次に glasp コマンドを実行した時点で作成されます。既存の `.glasp/.gitignore` は上書きしません。すでに `access.json` をコミットしてしまった場合は、トークンが漏洩したものとして扱ってください。Google アカウントの「セキュリティ」→「サードパーティ製のアプリとサービス」から glasp のアクセス権を削除してリフレッシュトークンを無効にし、`git rm --cached .glasp/access.json` で管理対象から外してから再ログインします。`glasp logout` はローカルのファイルを削除するだけでトークンは無効にならないこと、ファイルは Git の履歴に残ることに注意してください。
+また glasp は `.glasp/.gitignore` を（存在しない場合に）作成し、OAuth トークンキャッシュ（`access.json`）、保存した OAuth クライアント（`client_secret.json`）、履歴、アーカイブが Git にコミットされないようにします。`config.json` は共有できるよう対象外にしています。旧バージョンで作成された `.glasp/` にも、そのプロジェクトで次に glasp コマンドを実行した時点で作成されます。既存の `.glasp/.gitignore` は上書きしません。すでに `access.json` をコミットしてしまった場合は、トークンが漏洩したものとして扱ってください。Google アカウントの「セキュリティ」→「サードパーティ製のアプリとサービス」から glasp のアクセス権を削除してリフレッシュトークンを無効にし、`git rm --cached .glasp/access.json` で管理対象から外してから再ログインします。`glasp logout` はローカルのファイルを削除するだけでトークンは無効にならないこと、ファイルは Git の履歴に残ることに注意してください。
 
 ## Push
 
@@ -230,6 +231,15 @@ glasp convert --ts-to-gas src/main.ts  # 特定のファイルを変換
 1. `--auth` フラグ（`.clasprc.json` のパスを指定）
 2. プロジェクトキャッシュ（`.glasp/access.json`）
 3. 対話型ログインフロー
+
+プロジェクトキャッシュで使う OAuth クライアントは、次の順に決まります：
+
+1. `glasp login --creds <ファイル>` / `GLASP_CREDS`（`login` 時のみ）
+2. 以前の `glasp login --creds` で保存したクライアント（`.glasp/client_secret.json`）
+3. `GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET`
+4. ビルド時に埋め込まれたクライアント
+
+`.glasp/access.json` には、トークンを発行した OAuth クライアントの ID を記録します（シークレットは記録しません）。トークンはそのクライアントでしか更新できません。そのため、コマンドが別のクライアントを使おうとしたときは、新しくブラウザでのログインを始めず、両方のクライアント（短縮表示）を示すエラーで止まります。`glasp login` の場合は、そのままログインし直します。
 
 対話型ログインでは、毎回 Google の同意画面を表示させます（`prompt=consent`）。以前に許可したスコープでも（例: ローカルのキャッシュを削除するだけの `glasp logout` の後でも）、毎回リフレッシュトークンが発行されるようにするためです。
 
@@ -304,14 +314,25 @@ glasp run-function myFunction     # 4.
 3. 種類「**デスクトップ アプリ**」の OAuth クライアントを作成します。
 4. Apps Script エディタの **プロジェクトの設定 → Google Cloud Platform（GCP）プロジェクト** で、作成した GCP プロジェクトの番号に変更します。
 5. `appsscript.json` に `"executionApi": {"access": "MYSELF"}` を追加して push し、種類「**API 実行可能ファイル**」でデプロイを作成します。
-6. 自前のクライアントでログインして実行します。トークンは発行したクライアントでしか更新できないため、環境変数は毎回のコマンドで指定してください：
+6. クライアントの JSON をダウンロードし、それを使ってログインしてから実行します（clasp の `login --creds` に相当します）：
 
 ```bash
-export GLASP_CLIENT_ID='xxxx.apps.googleusercontent.com'
-read -rs GLASP_CLIENT_SECRET && export GLASP_CLIENT_SECRET
-glasp login --use-project-scopes
+glasp login --creds client_secret.json --use-project-scopes
 glasp run-function myFunction
 ```
+
+#### 自前の OAuth クライアントを使う（`--creds`）
+
+`glasp login --creds <ファイル>`（または `GLASP_CREDS=<ファイル>`）は、Google Cloud Console からダウンロードしたクライアントシークレットのファイルにある OAuth クライアントでログインします：
+
+- クライアントの種類は「**デスクトップ アプリ**」である必要があります（JSON に `installed` キーがあるもの）。glasp は OAuth のコールバックを localhost のランダムなポートで受け取るため、「ウェブ アプリケーション」のクライアントはエラーにします。
+- キャッシュにトークンがあっても、必ずログインし直します。
+- ログインに成功すると、クライアント ID とシークレットだけを `.glasp/client_secret.json`（`0600`）に保存します。以降のコマンド（`push`、`pull`、`run-function`、`login --use-project-scopes` など）は自動でこのクライアントを使うので、`--creds` や `GLASP_CLIENT_*` を毎回指定する必要はありません。ログインに失敗した場合は、それまでに保存したクライアントが残ります。
+- `glasp logout` はトークンを削除しますが、`.glasp/client_secret.json` は残します。次の `glasp login` は同じクライアントを使います。使うのをやめるときはファイルを削除してください。
+- clasp はクライアントを `~/.clasprc.json` に保存しますが、glasp はプロジェクトごとに保存します。プロジェクトごとに `glasp login --creds` を実行してください。クライアントシークレットをローテーションしたときも同様です。
+- `--auth` とは同時に使えません。`--non-interactive` と同時に指定すると、ブラウザでのログインが必要になるためエラーになります。
+
+`GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET` も引き続き使えますが、その場合は毎回のコマンドで指定する必要があります。
 
 補足：
 
@@ -462,6 +483,7 @@ steps:
 | `GLASP_DIR` | `-C`, `--dir` | コマンド実行前に指定ディレクトリへ移動します。 |
 | `GLASP_USE_PKCE` | `--pkce`（`login` 時） | 対話型 OAuth ログインで PKCE を有効化します。`1` / `true` 等を受理（kong が解析）。 |
 | `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes`（`login` 時） | ログイン時に `appsscript.json` の `oauthScopes` も要求します。 |
+| `GLASP_CREDS` | `--creds`（`login` 時） | OAuth クライアントシークレットのファイル（デスクトップ アプリ）のパス。そのクライアントでログインし、`.glasp/client_secret.json` に保存します。 |
 | `GLASP_AUTH` | `--auth` | `.clasprc.json` の JSON 文字列をそのまま渡します。ファイルマウントが面倒な CI 環境向け。 |
 | `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | ブラウザでのログインが終わるまで待つ秒数。過ぎるとエラーで終了します。`0` は既定値（300 秒）。最大 1800 秒（30 分）で、超える値は 30 分に切り詰めます。 |
 | `GLASP_NON_INTERACTIVE` | `--non-interactive` | ブラウザでのログインを開始せず、ログインが必要なときは終了コード 1 で終了します。 |

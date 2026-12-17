@@ -72,6 +72,14 @@ type LoginOptions struct {
 	// cached token is ignored and the full OAuth flow always runs, because a
 	// previously cached token would not carry the additional scopes.
 	ExtraScopes []string
+	// ForceLogin ignores the cached token and always runs the full OAuth
+	// flow (e.g. `glasp login --creds`, which switches to another client).
+	ForceLogin bool
+	// ReloginOnClientMismatch runs the full OAuth flow instead of failing
+	// with ErrClientMismatch when the cached token was issued for another
+	// OAuth client. `glasp login` sets it: logging in again is exactly what
+	// fixes the mismatch.
+	ReloginOnClientMismatch bool
 }
 
 // Login performs the OAuth2 login flow using the project-local token cache.
@@ -99,28 +107,34 @@ func LoginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 // clientFromCachedToken tries to build a client from the cached token,
 // refreshing it through the token source when needed. ok is false when the
 // cache is missing or unusable and the full OAuth flow must run instead.
-func clientFromCachedToken(ctx context.Context, config *oauth2.Config, cacheFile string) (client *http.Client, ok bool) {
+// err is ErrClientMismatch (wrapped) when the cache records another OAuth
+// client than config; the token is then neither used nor refreshed.
+func clientFromCachedToken(ctx context.Context, config *oauth2.Config, cacheFile string) (client *http.Client, ok bool, err error) {
 	token, _, _, loadErr := loadToken(cacheFile)
 	if loadErr != nil {
 		slog.Debug("no cached token found or failed to load", "error", loadErr)
-		return nil, false
+		return nil, false, nil
+	}
+	if err := checkCachedClient(cacheFile, recordedClientID(cacheFile), config); err != nil {
+		return nil, false, err
 	}
 	// config.TokenSource automatically refreshes the token if it's expired
 	// and a refresh token is available.
 	tokenSource := config.TokenSource(ctx, token)
-	freshToken, err := tokenSource.Token()
-	if err != nil {
-		slog.Debug("cached token or refresh token is invalid; proceeding with full OAuth flow", "error", err)
-		return nil, false
+	freshToken, tokenErr := tokenSource.Token()
+	if tokenErr != nil {
+		slog.Debug("cached token or refresh token is invalid; proceeding with full OAuth flow", "error", tokenErr)
+		return nil, false, nil
 	}
-	// Save the token back to cache in case it was refreshed.
+	// Save the token back to cache in case it was refreshed. The refresh
+	// succeeded with config's client, so that client is recorded.
 	if freshToken.AccessToken != token.AccessToken {
-		if saveErr := saveToken(cacheFile, freshToken); saveErr != nil {
+		if saveErr := saveTokenForClient(cacheFile, freshToken, config.ClientID); saveErr != nil {
 			slog.Warn("failed to save refreshed token", "error", saveErr)
 		}
 	}
 	fmt.Fprintf(iostreams.Stderr, "Using cached or refreshed token from %s\n", cacheFile)
-	return oauth2.NewClient(ctx, tokenSource), true
+	return oauth2.NewClient(ctx, tokenSource), true, nil
 }
 
 type authCodeResult struct {
@@ -204,8 +218,20 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 		scoped.Scopes = mergeScopes(config.Scopes, opts.ExtraScopes)
 		config = &scoped
 		slog.Debug("requesting additional OAuth scopes", "extraScopes", len(opts.ExtraScopes), "totalScopes", len(config.Scopes))
-	} else if client, ok := clientFromCachedToken(ctx, config, cacheFile); ok {
-		return client, nil
+	} else if opts.ForceLogin {
+		slog.Debug("ignoring cached token: a new login was requested")
+	} else {
+		client, ok, err := clientFromCachedToken(ctx, config, cacheFile)
+		switch {
+		case err != nil && (!opts.ReloginOnClientMismatch || IsNonInteractive(ctx)):
+			// In non-interactive mode a re-login cannot happen; report the
+			// mismatch itself rather than a generic "no valid cached token".
+			return nil, err
+		case err != nil:
+			slog.Warn("cached token was issued for a different OAuth client; logging in again", "error", err)
+		case ok:
+			return client, nil
+		}
 	}
 
 	// Token not found or invalid (or extra scopes requested): the full OAuth2
@@ -214,6 +240,9 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 	if IsNonInteractive(ctx) {
 		if len(opts.ExtraScopes) > 0 {
 			return nil, fmt.Errorf("%w: requesting additional scopes needs browser login; run 'glasp login --use-project-scopes' interactively", ErrInteractiveLoginRequired)
+		}
+		if opts.ForceLogin {
+			return nil, fmt.Errorf("%w: logging in with a new OAuth client (--creds) needs browser login; run it without --non-interactive", ErrInteractiveLoginRequired)
 		}
 		return nil, fmt.Errorf("%w: no valid cached token at %s; run 'glasp login' interactively, or use --auth or GLASP_AUTH", ErrInteractiveLoginRequired, cacheFile)
 	}
@@ -302,7 +331,7 @@ func loginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 	}
 
 	// Save the token
-	if err := saveToken(cacheFile, token); err != nil {
+	if err := saveTokenForClient(cacheFile, token, config.ClientID); err != nil {
 		return nil, fmt.Errorf("failed to save token: %w", err)
 	}
 

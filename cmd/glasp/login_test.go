@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/takihito/glasp/internal/auth"
 	"github.com/takihito/glasp/internal/config"
 )
 
@@ -145,5 +147,74 @@ func TestLoginCommandUseProjectScopesWithoutProjectCreatesNothing(t *testing.T) 
 		if _, statErr := os.Stat(filepath.Join(root, name)); !os.IsNotExist(statErr) {
 			t.Fatalf("expected %s not to be created, stat err=%v", name, statErr)
 		}
+	}
+}
+
+func TestLoginCommandCredsRejectsAuth(t *testing.T) {
+	root := useTempDir(t)
+	authPath := writeAuthFixture(t, root)
+
+	cmd := LoginCmd{Auth: authPath, Creds: filepath.Join(root, "client_secret.json")}
+	err := cmd.Run(nil)
+	if err == nil || !strings.Contains(err.Error(), "--creds cannot be combined with --auth") {
+		t.Fatalf("expected combination error, got %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(root, ".clasp.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected no .clasp.json created, stat err=%v", statErr)
+	}
+}
+
+func TestLoginCommandCredsInvalidFileCreatesNothing(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{"web client", `{"web":{"client_id":"id","client_secret":"secret"}}`, "Web application"},
+		{"broken json", `{`, "failed to parse"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := useTempDir(t)
+			credsPath := filepath.Join(t.TempDir(), "client_secret.json")
+			if err := os.WriteFile(credsPath, []byte(tt.content), 0600); err != nil {
+				t.Fatalf("write failed: %v", err)
+			}
+
+			cmd := LoginCmd{Creds: credsPath}
+			err := cmd.Run(nil)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("expected error containing %q, got %v", tt.want, err)
+			}
+			for _, name := range []string{".clasp.json", ".glasp"} {
+				if _, statErr := os.Stat(filepath.Join(root, name)); !os.IsNotExist(statErr) {
+					t.Fatalf("expected no %s created, stat err=%v", name, statErr)
+				}
+			}
+		})
+	}
+}
+
+func TestLoginCommandCredsNonInteractiveFailsWithoutSavingClient(t *testing.T) {
+	root := useTempDir(t)
+	if err := config.SaveClaspConfig(root, &config.ClaspConfig{ScriptID: "script-id"}); err != nil {
+		t.Fatalf("SaveClaspConfig failed: %v", err)
+	}
+	credsPath := filepath.Join(t.TempDir(), "client_secret.json")
+	if err := os.WriteFile(credsPath, []byte(`{"installed":{"client_id":"id","client_secret":"secret"}}`), 0600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	rc := &runContext{ctx: newBaseContext(true, 0)}
+
+	cmd := LoginCmd{Creds: credsPath}
+	err := cmd.Run(rc)
+	if !errors.Is(err, auth.ErrInteractiveLoginRequired) {
+		t.Fatalf("expected ErrInteractiveLoginRequired, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "--creds") {
+		t.Fatalf("expected the error to mention --creds, got %v", err)
+	}
+	if _, statErr := os.Stat(auth.ClientSecretPath(root)); !os.IsNotExist(statErr) {
+		t.Fatalf("expected no saved client after a failed login, stat err=%v", statErr)
 	}
 }
