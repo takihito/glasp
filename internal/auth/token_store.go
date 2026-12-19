@@ -138,45 +138,58 @@ func warnIfWorldOrGroupReadable(file string) {
 // It supports both the new .clasprc.json-compatible format and the legacy
 // flat oauth2.Token format for backward compatibility.
 func loadToken(file string) (token *oauth2.Token, clientID, clientSecret string, err error) {
+	token, payload, err := readTokenFile(file)
+	if err != nil {
+		return nil, "", "", err
+	}
+	if payload == nil {
+		return token, "", "", nil
+	}
+	cid, csecret := oauthCredentialsFromPayload(payload)
+	return token, cid, csecret, nil
+}
+
+// loadCachedToken loads the token and the OAuth client ID recorded with it
+// (the clientId field written by saveTokenForClient) from a single read of
+// the file, so the ID always belongs to the returned token even if another
+// login replaces the file concurrently. The ID is "" when none is recorded.
+func loadCachedToken(file string) (token *oauth2.Token, recordedClientID string, err error) {
+	token, payload, err := readTokenFile(file)
+	if err != nil {
+		return nil, "", err
+	}
+	if payload == nil {
+		return token, "", nil
+	}
+	return token, strings.TrimSpace(payload.ClientID), nil
+}
+
+// readTokenFile reads a token file once and decodes it. payload is nil for
+// the legacy flat oauth2.Token format, which carries no client fields.
+func readTokenFile(file string) (*oauth2.Token, *authFilePayload, error) {
 	warnIfWorldOrGroupReadable(file)
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return nil, "", "", fmt.Errorf("failed to open token cache file: %w", err)
+		return nil, nil, fmt.Errorf("failed to open token cache file: %w", err)
 	}
 	var payload authFilePayload
 	if err := json.Unmarshal(data, &payload); err != nil {
-		return nil, "", "", fmt.Errorf("failed to decode token from file: %w", err)
+		return nil, nil, fmt.Errorf("failed to decode token from file: %w", err)
 	}
 	// New format: token is nested under "token" key
 	if strings.TrimSpace(payload.Token.AccessToken) != "" || strings.TrimSpace(payload.Token.RefreshToken) != "" {
-		token = tokenFromPayload(&payload)
+		token := tokenFromPayload(&payload)
 		if token.TokenType == "" {
 			token.TokenType = "Bearer"
 		}
-		cid, csecret := oauthCredentialsFromPayload(&payload)
-		return token, cid, csecret, nil
+		return token, &payload, nil
 	}
 	// Backward compatibility: try legacy flat oauth2.Token format
 	var legacyToken oauth2.Token
 	if err := json.Unmarshal(data, &legacyToken); err != nil {
-		return nil, "", "", fmt.Errorf("failed to decode token from file: %w", err)
+		return nil, nil, fmt.Errorf("failed to decode token from file: %w", err)
 	}
-	return &legacyToken, "", "", nil
-}
-
-// recordedClientID returns the OAuth client ID recorded in a token cache file
-// (the clientId field written by saveTokenForClient), or "" when the file has
-// none or cannot be read.
-func recordedClientID(file string) string {
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return ""
-	}
-	var payload authFilePayload
-	if err := json.Unmarshal(data, &payload); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(payload.ClientID)
+	return &legacyToken, nil, nil
 }
 
 // persistingTokenSource wraps a TokenSource and writes refreshed tokens back

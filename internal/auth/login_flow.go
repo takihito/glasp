@@ -110,12 +110,12 @@ func LoginWithCachePath(ctx context.Context, config *oauth2.Config, cacheFile st
 // err is ErrClientMismatch (wrapped) when the cache records another OAuth
 // client than config; the token is then neither used nor refreshed.
 func clientFromCachedToken(ctx context.Context, config *oauth2.Config, cacheFile string) (client *http.Client, ok bool, err error) {
-	token, _, _, loadErr := loadToken(cacheFile)
+	token, recordedID, loadErr := loadCachedToken(cacheFile)
 	if loadErr != nil {
 		slog.Debug("no cached token found or failed to load", "error", loadErr)
 		return nil, false, nil
 	}
-	if err := checkCachedClient(cacheFile, recordedClientID(cacheFile), config); err != nil {
+	if err := checkCachedClient(cacheFile, recordedID, config); err != nil {
 		return nil, false, err
 	}
 	// config.TokenSource automatically refreshes the token if it's expired

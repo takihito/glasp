@@ -296,3 +296,31 @@ func TestPersistingTokenSourceConcurrentTokenCalls(t *testing.T) {
 		t.Fatalf("expected persisted access token 'new', got %q", updated.Token.AccessToken)
 	}
 }
+
+func TestLoadCachedTokenReturnsRecordedClientID(t *testing.T) {
+	dir := t.TempDir()
+
+	cacheFile := filepath.Join(dir, "access.json")
+	if err := saveTokenForClient(cacheFile, &oauth2.Token{AccessToken: "a", RefreshToken: "r"}, "client-id"); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
+	}
+	token, recorded, err := loadCachedToken(cacheFile)
+	if err != nil {
+		t.Fatalf("loadCachedToken failed: %v", err)
+	}
+	if token.AccessToken != "a" || token.RefreshToken != "r" || recorded != "client-id" {
+		t.Fatalf("got token=%+v recorded=%q, want a/r and client-id", token, recorded)
+	}
+
+	legacyFile := filepath.Join(dir, "legacy.json")
+	if err := os.WriteFile(legacyFile, []byte(`{"access_token":"legacy","token_type":"Bearer"}`), 0600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	token, recorded, err = loadCachedToken(legacyFile)
+	if err != nil {
+		t.Fatalf("loadCachedToken(legacy) failed: %v", err)
+	}
+	if token.AccessToken != "legacy" || recorded != "" {
+		t.Fatalf("got token=%+v recorded=%q, want legacy token and no recorded ID", token, recorded)
+	}
+}

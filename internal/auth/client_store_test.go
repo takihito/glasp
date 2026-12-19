@@ -141,8 +141,8 @@ func TestLoginRecordsClientIDButNotSecret(t *testing.T) {
 	completeLoginFlow(t, cacheFile,
 		`{"access_token":"new-access","refresh_token":"new-refresh","token_type":"Bearer","expires_in":3600}`)
 
-	if got := recordedClientID(cacheFile); got != "client-id" {
-		t.Fatalf("recorded client ID=%q, want client-id", got)
+	if _, got, err := loadCachedToken(cacheFile); err != nil || got != "client-id" {
+		t.Fatalf("recorded client ID=%q (err=%v), want client-id", got, err)
 	}
 	data, err := os.ReadFile(cacheFile)
 	if err != nil {
