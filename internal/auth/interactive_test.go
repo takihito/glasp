@@ -65,12 +65,12 @@ func TestNonInteractiveUsesValidCachedToken(t *testing.T) {
 	failIfBrowserOpened(t)
 	captureAuthOutput(t)
 	cacheFile := filepath.Join(t.TempDir(), "access.json")
-	if err := saveToken(cacheFile, &oauth2.Token{
+	if err := saveTokenForClient(cacheFile, &oauth2.Token{
 		AccessToken: "cached-access",
 		TokenType:   "Bearer",
 		Expiry:      time.Now().Add(time.Hour),
-	}); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	}, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	ctx := WithNonInteractive(context.Background(), true)
@@ -88,12 +88,12 @@ func TestNonInteractiveFailsWhenCachedTokenCannotRefresh(t *testing.T) {
 	captureAuthOutput(t)
 	cacheFile := filepath.Join(t.TempDir(), "access.json")
 	// Expired and without a refresh token: the cache is unusable.
-	if err := saveToken(cacheFile, &oauth2.Token{
+	if err := saveTokenForClient(cacheFile, &oauth2.Token{
 		AccessToken: "expired-access",
 		TokenType:   "Bearer",
 		Expiry:      time.Now().Add(-time.Hour),
-	}); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	}, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	ctx := WithNonInteractive(context.Background(), true)

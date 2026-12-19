@@ -98,7 +98,13 @@ By default `run-function` prints the full execution response as JSON. Use `--res
 glasp run-function myFunction --result-only
 ```
 
-Running functions usually requires your own OAuth client (`GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET`) whose GCP project is linked to the script. See the README section "Running functions with your own OAuth client".
+Running functions usually requires your own OAuth client whose GCP project is linked to the script. Log in with its client secret file (Desktop app type); glasp saves the client to `.glasp/client_secret.json` and later commands use it automatically:
+
+```bash
+glasp login --creds client_secret.json --use-project-scopes
+```
+
+See the README sections "Running functions with your own OAuth client" and "Using your own OAuth client (`--creds`)".
 
 ### Reuse clasp credentials
 

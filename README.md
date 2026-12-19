@@ -158,6 +158,7 @@ glasp-specific directory (created automatically, excluded from push):
 | File | Description |
 |------|-------------|
 | `access.json` | OAuth token cache (0600 perms) |
+| `client_secret.json` | OAuth client saved by `glasp login --creds` (0600 perms; kept on `logout`) |
 | `config.json` | glasp-specific settings (archive config) |
 | `history.jsonl` | Command execution history (JSON Lines) |
 | `archive/` | Push/pull archives |
@@ -165,7 +166,7 @@ glasp-specific directory (created automatically, excluded from push):
 
 The `.glasp/` directory is created with `0700` permissions. When first created, glasp automatically adds `.glasp/` to `.claspignore` so that clasp will not push glasp's internal files.
 
-glasp also creates `.glasp/.gitignore` (if it does not exist) so that the OAuth token cache (`access.json`), history and archives are never committed to Git, while `config.json` can still be shared. Directories created by older versions get this file the next time a glasp command runs in the project. An existing `.glasp/.gitignore` is never overwritten. If `access.json` was already committed, treat the token as leaked: remove glasp's access in your Google Account (Security → Third-party apps & services) to revoke the refresh token, untrack the file with `git rm --cached .glasp/access.json`, and log in again. Note that `glasp logout` only deletes the local file and does not revoke the token, and that the file remains in Git history.
+glasp also creates `.glasp/.gitignore` (if it does not exist) so that the OAuth token cache (`access.json`), the saved OAuth client (`client_secret.json`), history and archives are never committed to Git, while `config.json` can still be shared. Directories created by older versions get this file the next time a glasp command runs in the project. An existing `.glasp/.gitignore` is never overwritten. If `access.json` was already committed, treat the token as leaked: remove glasp's access in your Google Account (Security → Third-party apps & services) to revoke the refresh token, untrack the file with `git rm --cached .glasp/access.json`, and log in again. Note that `glasp logout` only deletes the local file and does not revoke the token, and that the file remains in Git history.
 
 ## Push
 
@@ -230,6 +231,15 @@ Auth tokens are stored at `.glasp/access.json` with `0600` permissions. Auth sou
 1. `--auth` flag (path to `.clasprc.json`)
 2. Project cache (`.glasp/access.json`)
 3. Interactive login flow
+
+The OAuth client used with the project cache is chosen in this order:
+
+1. `glasp login --creds <file>` / `GLASP_CREDS` (login only)
+2. The client saved by an earlier `glasp login --creds` (`.glasp/client_secret.json`)
+3. `GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET`
+4. The client embedded at build time
+
+`.glasp/access.json` records the ID of the OAuth client that issued the token (never the secret). A token can only be refreshed by that client, so when a command would use another client, glasp stops with an error that names both clients (shortened) instead of starting a new browser login. `glasp login` logs in again in that case.
 
 The interactive login always asks Google to show the consent screen (`prompt=consent`) so that a refresh token is issued every time, even for scopes you granted before (e.g. after `glasp logout`, which only deletes the local cache).
 
@@ -304,14 +314,26 @@ glasp run-function myFunction     # 4.
 3. Create an OAuth client of type **Desktop app**.
 4. In the Apps Script editor, go to **Project Settings → Google Cloud Platform (GCP) Project** and change it to your GCP project number.
 5. Add `"executionApi": {"access": "MYSELF"}` to `appsscript.json`, push, and create a deployment of type **API Executable**.
-6. Log in and run with your client. Set the variables for every command, because a token can only be refreshed by the client that issued it:
+6. Download the client's JSON, then log in with it and run (equivalent to clasp's `login --creds`):
 
 ```bash
-export GLASP_CLIENT_ID='xxxx.apps.googleusercontent.com'
-read -rs GLASP_CLIENT_SECRET && export GLASP_CLIENT_SECRET
-glasp login --use-project-scopes
+glasp login --creds client_secret.json --use-project-scopes
 glasp run-function myFunction
 ```
+
+#### Using your own OAuth client (`--creds`)
+
+`glasp login --creds <file>` (or `GLASP_CREDS=<file>`) logs in with the OAuth client in a client secret file downloaded from Google Cloud Console:
+
+- The client must be of type **Desktop app** (the JSON has an `installed` key). "Web application" clients are rejected, because glasp receives the OAuth callback on a random localhost port.
+- It always performs a fresh login, even when a token is cached.
+- After a successful login, only the client ID and secret are saved to `.glasp/client_secret.json` (`0600`). Later commands (`push`, `pull`, `run-function`, `login --use-project-scopes`, ...) use this client automatically, so you do not need `--creds` or `GLASP_CLIENT_*` again. If the login fails, the previously saved client is kept.
+- glasp only trusts a saved client file it wrote for you: on macOS and Linux the file must be a regular file owned by you with mode `0600`; on Windows glasp writes it with access rules of its own (not inherited from the folder) that allow only you, owned by you. Any other file stops commands with an error. A `client_secret.json` checked out from a repository is therefore refused in the usual setup (Git creates files as `0644` or `0664`, or with the folder's inherited access rules on Windows). With `umask 077`, however, Git creates checked-out files as `0600`, so such a file passes the check: check the client ID printed on stderr in a repository you do not trust. Copying or restoring the file can change its permissions or access rules; run `glasp login --creds` again in that case. Commands that use the saved client print its ID (shortened) on stderr.
+- `glasp logout` deletes the token but keeps `.glasp/client_secret.json`, so the next `glasp login` uses the same client. Delete the file to stop using it.
+- Unlike clasp, which saves the client in `~/.clasprc.json`, glasp saves it per project. Run `glasp login --creds` in each project, and again after rotating the client secret.
+- It cannot be combined with `--auth`. With `--non-interactive` it fails, because a fresh login needs the browser.
+
+`GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET` still work, but then they must be set for every command.
 
 Notes:
 
@@ -462,6 +484,7 @@ Endpoint reference:
 | `GLASP_DIR` | `-C`, `--dir` | Change to this directory before executing any command. |
 | `GLASP_USE_PKCE` | `--pkce` (on `login`) | Enable PKCE for the interactive OAuth login flow. Accepts `1`, `true`, etc. (parsed by kong). |
 | `GLASP_USE_PROJECT_SCOPES` | `--use-project-scopes` (on `login`) | Also request the `oauthScopes` from `appsscript.json` during login. |
+| `GLASP_CREDS` | `--creds` (on `login`) | Path to an OAuth client secret file (Desktop app). Logs in with that client and saves it to `.glasp/client_secret.json`. |
 | `GLASP_AUTH` | `--auth` | Raw `.clasprc.json` content. Used by CI workflows where mounting a file is inconvenient. |
 | `GLASP_LOGIN_TIMEOUT` | `--login-timeout` | Seconds to wait for the browser login to complete before failing. `0` = default (300s); maximum 1800s (30m), larger values are capped. |
 | `GLASP_NON_INTERACTIVE` | `--non-interactive` | Never start the browser login flow; fail with exit code 1 when login is required. |
