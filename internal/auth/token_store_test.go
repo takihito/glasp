@@ -47,7 +47,13 @@ func TestTokenCacheFile(t *testing.T) {
 	if !strings.HasSuffix(filepath.Clean(actualPath), filepath.FromSlash(".glasp/access.json")) {
 		t.Errorf("Expected token cache file to end with .glasp/access.json, got %s", actualPath)
 	}
-	if !strings.HasPrefix(filepath.Clean(actualPath), filepath.Clean(resolvedRoot)) {
+	// Resolve the project root the path names too: on Windows the working
+	// directory can come back as a short (8.3) path such as RUNNER~1.
+	actualRoot, err := filepath.EvalSymlinks(filepath.Dir(filepath.Dir(actualPath)))
+	if err != nil {
+		t.Fatalf("failed to resolve the cache file's project root: %v", err)
+	}
+	if actualRoot != filepath.Clean(resolvedRoot) {
 		t.Errorf("Expected token cache file to be under %s, got %s", resolvedRoot, actualPath)
 	}
 }
@@ -80,7 +86,9 @@ func TestSaveLoadToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
-	defer os.Remove(tmpFile.Name()) // Clean up the temp file
+	// Close it so saveTokenForClient can replace it (Windows cannot rename over an open file).
+	_ = tmpFile.Close()
+	defer os.Remove(tmpFile.Name())
 
 	testToken := &oauth2.Token{
 		AccessToken:  "test_access_token",
@@ -90,9 +98,9 @@ func TestSaveLoadToken(t *testing.T) {
 	}
 
 	// Test saving the token (no client credentials stored)
-	err = saveToken(tmpFile.Name(), testToken)
+	err = saveTokenForClient(tmpFile.Name(), testToken, "")
 	if err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	// Test loading the token
@@ -140,8 +148,8 @@ func TestLoadTokenWarnsOnWorldReadablePermissions(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "access.json")
 	token := &oauth2.Token{AccessToken: "at", RefreshToken: "rt"}
-	if err := saveToken(file, token); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	if err := saveTokenForClient(file, token, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 	if err := os.Chmod(file, 0644); err != nil {
 		t.Fatalf("Chmod failed: %v", err)
@@ -164,8 +172,8 @@ func TestLoadTokenNoWarningForPrivatePermissions(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "access.json")
 	token := &oauth2.Token{AccessToken: "at", RefreshToken: "rt"}
-	if err := saveToken(file, token); err != nil {
-		t.Fatalf("saveToken failed: %v", err)
+	if err := saveTokenForClient(file, token, ""); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
 	}
 
 	logOutput := captureLog(t, func() {
@@ -286,5 +294,33 @@ func TestPersistingTokenSourceConcurrentTokenCalls(t *testing.T) {
 	}
 	if updated.Token.AccessToken != "new" {
 		t.Fatalf("expected persisted access token 'new', got %q", updated.Token.AccessToken)
+	}
+}
+
+func TestLoadCachedTokenReturnsRecordedClientID(t *testing.T) {
+	dir := t.TempDir()
+
+	cacheFile := filepath.Join(dir, "access.json")
+	if err := saveTokenForClient(cacheFile, &oauth2.Token{AccessToken: "a", RefreshToken: "r"}, "client-id"); err != nil {
+		t.Fatalf("saveTokenForClient failed: %v", err)
+	}
+	token, recorded, err := loadCachedToken(cacheFile)
+	if err != nil {
+		t.Fatalf("loadCachedToken failed: %v", err)
+	}
+	if token.AccessToken != "a" || token.RefreshToken != "r" || recorded != "client-id" {
+		t.Fatalf("got token=%+v recorded=%q, want a/r and client-id", token, recorded)
+	}
+
+	legacyFile := filepath.Join(dir, "legacy.json")
+	if err := os.WriteFile(legacyFile, []byte(`{"access_token":"legacy","token_type":"Bearer"}`), 0600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	token, recorded, err = loadCachedToken(legacyFile)
+	if err != nil {
+		t.Fatalf("loadCachedToken(legacy) failed: %v", err)
+	}
+	if token.AccessToken != "legacy" || recorded != "" {
+		t.Fatalf("got token=%+v recorded=%q, want legacy token and no recorded ID", token, recorded)
 	}
 }

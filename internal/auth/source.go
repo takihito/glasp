@@ -79,7 +79,9 @@ func EnsureAccessToken(ctx context.Context, source Source) (*http.Client, error)
 		if strings.TrimSpace(path) == "" {
 			return nil, fmt.Errorf("auth source path is required")
 		}
-		oauthConfig, err := configFn()
+		// Use the client saved by `glasp login --creds` when present, so
+		// the token is refreshed by the client that issued it.
+		oauthConfig, err := configForCacheFile(path)
 		if err != nil {
 			return nil, err
 		}

@@ -91,7 +91,13 @@ glasp login --use-project-scopes
 GLASP_USE_PROJECT_SCOPES=1 glasp login
 ```
 
-関数を実行するには、通常は自前の OAuth クライアント（`GLASP_CLIENT_ID` / `GLASP_CLIENT_SECRET`）が必要で、その GCP プロジェクトにスクリプトを紐づける必要があります。README の「自前の OAuth クライアントで関数を実行する」を参照してください。
+関数を実行するには、通常は自前の OAuth クライアントが必要で、その GCP プロジェクトにスクリプトを紐づける必要があります。クライアントシークレットのファイル（デスクトップ アプリ）を指定してログインすると、glasp はクライアントを `.glasp/client_secret.json` に保存し、以降のコマンドは自動でそれを使います：
+
+```bash
+glasp login --creds client_secret.json --use-project-scopes
+```
+
+README の「自前の OAuth クライアントで関数を実行する」と「自前の OAuth クライアントを使う（`--creds`）」を参照してください。
 
 ### clasp の認証情報を再利用
 

@@ -48,10 +48,14 @@ func ensureTokenCacheDir(file string) error {
 }
 
 // tokenFileJSON renders the token in .clasprc.json-compatible format.
-// Only token data is persisted; OAuth client credentials are never cached
-// to avoid creating a long-lived secret store in the project directory.
-func tokenFileJSON(token *oauth2.Token) ([]byte, error) {
+// Only token data and, when known, the ID of the OAuth client that issued it
+// (clientId) are persisted. The client secret is never written here: a client
+// given with `glasp login --creds` is kept separately in
+// .glasp/client_secret.json (see client_store.go). The recorded client ID lets
+// later commands detect that they would refresh the token with another client.
+func tokenFileJSON(token *oauth2.Token, clientID string) ([]byte, error) {
 	payload := authFilePayload{}
+	payload.ClientID = strings.TrimSpace(clientID)
 	payload.Token.AccessToken = token.AccessToken
 	payload.Token.RefreshToken = token.RefreshToken
 	payload.Token.TokenType = token.TokenType
@@ -65,13 +69,14 @@ func tokenFileJSON(token *oauth2.Token) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-// saveToken saves the token to a file, overwriting any existing file.
-func saveToken(file string, token *oauth2.Token) error {
+// saveTokenForClient saves the token together with the ID of the OAuth client
+// that issued it, overwriting any existing file.
+func saveTokenForClient(file string, token *oauth2.Token, clientID string) error {
 	fmt.Fprintf(iostreams.Stderr, "Saving credential file to: %s\n", file)
 	if err := ensureTokenCacheDir(file); err != nil {
 		return err
 	}
-	data, err := tokenFileJSON(token)
+	data, err := tokenFileJSON(token, clientID)
 	if err != nil {
 		return err
 	}
@@ -94,7 +99,7 @@ func saveTokenExclusive(file string, token *oauth2.Token) error {
 	}
 	defer f.Close()
 
-	data, err := tokenFileJSON(token)
+	data, err := tokenFileJSON(token, "")
 	if err != nil {
 		return err
 	}
@@ -109,7 +114,7 @@ func saveTokenExclusive(file string, token *oauth2.Token) error {
 // file is readable by users other than its owner. This file holds an OAuth
 // access/refresh token, so an over-permissive mode (e.g. left behind by an
 // umask, or restored from an archive/backup that didn't preserve 0600)
-// exposes it to other local users; saveToken/saveTokenExclusive already
+// exposes it to other local users; saveTokenForClient/saveTokenExclusive already
 // write it as 0600, so a mismatch here means something outside glasp
 // widened it. Windows permission bits don't map onto the POSIX rwx model
 // this checks, so the check is skipped there.
@@ -133,30 +138,58 @@ func warnIfWorldOrGroupReadable(file string) {
 // It supports both the new .clasprc.json-compatible format and the legacy
 // flat oauth2.Token format for backward compatibility.
 func loadToken(file string) (token *oauth2.Token, clientID, clientSecret string, err error) {
+	token, payload, err := readTokenFile(file)
+	if err != nil {
+		return nil, "", "", err
+	}
+	if payload == nil {
+		return token, "", "", nil
+	}
+	cid, csecret := oauthCredentialsFromPayload(payload)
+	return token, cid, csecret, nil
+}
+
+// loadCachedToken loads the token and the OAuth client ID recorded with it
+// (the clientId field written by saveTokenForClient) from a single read of
+// the file, so the ID always belongs to the returned token even if another
+// login replaces the file concurrently. The ID is "" when none is recorded.
+func loadCachedToken(file string) (token *oauth2.Token, recordedClientID string, err error) {
+	token, payload, err := readTokenFile(file)
+	if err != nil {
+		return nil, "", err
+	}
+	if payload == nil {
+		return token, "", nil
+	}
+	return token, strings.TrimSpace(payload.ClientID), nil
+}
+
+// readTokenFile reads a token file once and decodes it. payload is nil for
+// the legacy flat oauth2.Token format, which carries no client fields.
+func readTokenFile(file string) (*oauth2.Token, *authFilePayload, error) {
 	warnIfWorldOrGroupReadable(file)
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return nil, "", "", fmt.Errorf("failed to open token cache file: %w", err)
+		return nil, nil, fmt.Errorf("failed to open token cache file: %w", err)
 	}
 	var payload authFilePayload
 	if err := json.Unmarshal(data, &payload); err != nil {
-		return nil, "", "", fmt.Errorf("failed to decode token from file: %w", err)
+		return nil, nil, fmt.Errorf("failed to decode token from file: %w", err)
 	}
 	// New format: token is nested under "token" key
 	if strings.TrimSpace(payload.Token.AccessToken) != "" || strings.TrimSpace(payload.Token.RefreshToken) != "" {
-		token = tokenFromPayload(&payload)
+		token := tokenFromPayload(&payload)
 		if token.TokenType == "" {
 			token.TokenType = "Bearer"
 		}
-		cid, csecret := oauthCredentialsFromPayload(&payload)
-		return token, cid, csecret, nil
+		return token, &payload, nil
 	}
 	// Backward compatibility: try legacy flat oauth2.Token format
 	var legacyToken oauth2.Token
 	if err := json.Unmarshal(data, &legacyToken); err != nil {
-		return nil, "", "", fmt.Errorf("failed to decode token from file: %w", err)
+		return nil, nil, fmt.Errorf("failed to decode token from file: %w", err)
 	}
-	return &legacyToken, "", "", nil
+	return &legacyToken, nil, nil
 }
 
 // persistingTokenSource wraps a TokenSource and writes refreshed tokens back
