@@ -64,6 +64,23 @@ cosign verify-blob \
 grep "  ${ARTIFACT}\$" checksums.txt | shasum -a 256 -c -   # or: sha256sum -c -
 ```
 
+### GitHub artifact attestations
+
+Releases built after attestations were added to the release workflow (v1.0.0 and later) also carry [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) for each archive and for the `glasp` binary inside it. With the [GitHub CLI](https://cli.github.com/), you can check that a file was built by this repository's release workflow:
+
+```bash
+gh attestation verify "${ARTIFACT}" \
+  --repo takihito/glasp \
+  --signer-workflow takihito/glasp/.github/workflows/release.yml
+
+# The extracted binary can be checked the same way:
+gh attestation verify ./glasp \
+  --repo takihito/glasp \
+  --signer-workflow takihito/glasp/.github/workflows/release.yml
+```
+
+A tampered file fails the check. This is an alternative to the cosign steps above, not a requirement.
+
 ## Homebrew (macOS / Linux)
 
 ```bash

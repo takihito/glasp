@@ -11,6 +11,7 @@ permissions: read-all
 jobs:
   goreleaser:
     permissions:
+      attestations: write
       contents: write
       id-token: write
     outputs:
@@ -68,6 +69,16 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GLASP_CLIENT_ID: ${{ secrets.GLASP_CLIENT_ID }}
           GLASP_CLIENT_SECRET: ${{ secrets.GLASP_CLIENT_SECRET }}
+
+      # Record build provenance for the archives and the binaries inside them,
+      # so users can check them with `gh attestation verify`.
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/glasp_*/glasp*
 
       - name: Generate SLSA subject hashes
         id: hash
