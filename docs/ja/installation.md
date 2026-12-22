@@ -65,9 +65,10 @@ grep "  ${ARTIFACT}\$" checksums.txt | shasum -a 256 -c -   # または: sha256s
 
 ### GitHub の Artifact Attestations
 
-リリースワークフローに来歴の証明を追加したあとのリリース（v1.0.0 以降）では、各アーカイブとその中の `glasp` バイナリに [GitHub の Artifact Attestations](https://docs.github.com/ja/actions/security-for-github-actions/using-artifact-attestations) も付いています。[GitHub CLI](https://cli.github.com/) を使うと、ファイルがこのリポジトリのリリースワークフローでビルドされたことを確かめられます:
+リリースワークフローに来歴の証明を追加したあとのリリース（v1.0.0 以降）では、各アーカイブとその中の `glasp` バイナリに [GitHub の Artifact Attestations](https://docs.github.com/ja/actions/security-for-github-actions/using-artifact-attestations) も付いています。[GitHub CLI](https://cli.github.com/) を使うと、ファイルがこのリポジトリのリリースワークフローでビルドされたことを確かめられます。先に、上のダウンロード手順を `VERSION` に `v1.0.0` 以降を指定して実行してください。それより前のリリースには来歴の証明がないため、検証に失敗します。
 
 ```bash
+# 上の手順で VERSION=v1.0.0 以降をダウンロードしたあと:
 gh attestation verify "${ARTIFACT}" \
   --repo takihito/glasp \
   --signer-workflow takihito/glasp/.github/workflows/release.yml

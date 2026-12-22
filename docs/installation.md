@@ -66,9 +66,10 @@ grep "  ${ARTIFACT}\$" checksums.txt | shasum -a 256 -c -   # or: sha256sum -c -
 
 ### GitHub artifact attestations
 
-Releases built after attestations were added to the release workflow (v1.0.0 and later) also carry [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) for each archive and for the `glasp` binary inside it. With the [GitHub CLI](https://cli.github.com/), you can check that a file was built by this repository's release workflow:
+Releases built after attestations were added to the release workflow (v1.0.0 and later) also carry [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) for each archive and for the `glasp` binary inside it. With the [GitHub CLI](https://cli.github.com/), you can check that a file was built by this repository's release workflow. Run the download steps above with `VERSION` set to `v1.0.0` or later first; older releases have no attestations, so the check fails for them.
 
 ```bash
+# After downloading with VERSION=v1.0.0 or later (see above):
 gh attestation verify "${ARTIFACT}" \
   --repo takihito/glasp \
   --signer-workflow takihito/glasp/.github/workflows/release.yml
