@@ -91,6 +91,12 @@ glasp login --use-project-scopes
 GLASP_USE_PROJECT_SCOPES=1 glasp login
 ```
 
+`run-function` はデフォルトで実行レスポンス全体を JSON で出力します。`--result-only` を付けると、関数の戻り値だけを出力します（文字列はクォートなし、それ以外の値は 1 行の JSON、戻り値がない場合は何も出力しません）：
+
+```bash
+glasp run-function myFunction --result-only
+```
+
 関数を実行するには、通常は自前の OAuth クライアントが必要で、その GCP プロジェクトにスクリプトを紐づける必要があります。クライアントシークレットのファイル（デスクトップ アプリ）を指定してログインすると、glasp はクライアントを `.glasp/client_secret.json` に保存し、以降のコマンドは自動でそれを使います：
 
 ```bash
@@ -113,11 +119,33 @@ glasp clone SCRIPT_ID --auth ~/.clasprc.json
 
 clasp から glasp への移行時に、再認証なしですぐに使い始められます。
 
-### 認証ソースの優先順位:
+### 認証ソースの優先順位
 
 1. `--auth` フラグ（`.clasprc.json` のパス）
 2. プロジェクトキャッシュ（`.glasp/access.json`）
-3. インタラクティブログイン
+3. インタラクティブログイン（ブラウザでのログインを最大 5 分待ち、それを過ぎると失敗します）
+
+ブラウザでのログインを待つ時間は `--login-timeout` で変えられます（デフォルトは 300 秒（5分）。上限は 1800 秒（30分）で、それより大きい値は警告を出して上限に切り詰めます）：
+
+```bash
+glasp login --login-timeout 600
+
+# または環境変数で指定
+GLASP_LOGIN_TIMEOUT=600 glasp login
+```
+
+### 非対話モード
+
+cron、git フック、CI、スクリプトや AI エージェントから使う場合は、ブラウザでのログインへの切り替えを禁止できます。ログインが必要になると、glasp はすぐに終了コード 1 で終了します：
+
+```bash
+glasp --non-interactive push
+
+# または環境変数で指定
+GLASP_NON_INTERACTIVE=1 glasp run-function myFunction --result-only
+```
+
+有効な（または更新できる）キャッシュ、`--auth`、`GLASP_AUTH` は、これまでどおり使えます。
 
 
 
