@@ -20,7 +20,7 @@ curl -fsSL https://takihito.github.io/glasp/install.sh | sh
 irm https://takihito.github.io/glasp/install.ps1 | iex
 ```
 
-Automatically detects the latest version, verifies checksums, and installs to `~/.local/bin`. No `sudo` required.
+Automatically detects the latest version, verifies checksums, and installs it. The install directory is `~/.local/bin` on Linux / macOS and `%LOCALAPPDATA%\glasp\bin` on Windows. No `sudo` required.
 
 If `~/.local/bin` is not in your PATH, add the following to your shell profile (`~/.bashrc`, `~/.zshrc`, etc.):
 
@@ -38,18 +38,19 @@ curl -fsSL https://takihito.github.io/glasp/install.sh | GLASP_INSTALL_DIR=/usr/
 
 Release `checksums.txt` files are signed with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) (keyless, by this repository's release workflow). The signature is checked against the Sigstore trust root, independently of the TLS connection, so it also detects a download that was tampered with through an intercepted connection.
 
-- **Quick Install:** if `cosign` is installed, the installer verifies the signature automatically; otherwise it prints a warning and continues. Set `GLASP_VERIFY_SIGNATURE=required` to fail when `cosign` is missing:
+- **Quick Install (Linux / macOS):** if `cosign` is installed, the installer verifies the signature automatically; otherwise it prints a warning and continues. Set `GLASP_VERIFY_SIGNATURE=required` to fail when `cosign` is missing:
 
   ```bash
   curl -fsSL https://takihito.github.io/glasp/install.sh | GLASP_VERIFY_SIGNATURE=required sh
   ```
 
 - **GitHub Actions:** the `takihito/glasp` action installs `cosign` and always verifies the signature.
+- **Windows:** `install.ps1` verifies the SHA-256 checksum only, not the cosign signature. To verify the signature, use the manual steps below.
 
 `curl | sh` cannot protect the installer script itself: whoever can tamper with the download can also replace `install.sh`. Keep your OS and CA certificates up to date, and for the strongest guarantee download and verify the release manually:
 
 ```bash
-VERSION=v0.5.2
+VERSION=v1.0.0
 ARTIFACT=glasp_${VERSION}_linux_amd64.tar.gz   # pick your OS/arch
 BASE=https://github.com/takihito/glasp/releases/download/${VERSION}
 curl -fsSLO "${BASE}/${ARTIFACT}"
@@ -98,7 +99,7 @@ brew install glasp
 go install github.com/takihito/glasp/cmd/glasp@latest
 ```
 
-> This method does not embed OAuth credentials. Set `GLASP_CLIENT_ID` and `GLASP_CLIENT_SECRET` environment variables.
+> This method does not embed OAuth credentials. Set `GLASP_CLIENT_ID` and `GLASP_CLIENT_SECRET` environment variables, or log in with `glasp login --creds`.
 
 ## Pre-built binaries
 
@@ -125,4 +126,4 @@ export GLASP_CLIENT_ID="your-client-id"
 export GLASP_CLIENT_SECRET="your-client-secret"
 ```
 
-Environment variables take precedence over embedded credentials. See [Google Cloud Console](https://console.cloud.google.com/apis/credentials) to create OAuth 2.0 credentials for a Desktop application.
+Environment variables take precedence over embedded credentials. A client saved with `glasp login --creds client_secret.json` (in `.glasp/client_secret.json`) takes precedence over both for that project; see the README section "Using your own OAuth client (`--creds`)". See [Google Cloud Console](https://console.cloud.google.com/apis/credentials) to create OAuth 2.0 credentials for a Desktop application.

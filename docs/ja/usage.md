@@ -122,8 +122,9 @@ clasp から glasp への移行時に、再認証なしですぐに使い始め�
 ### 認証ソースの優先順位
 
 1. `--auth` フラグ（`.clasprc.json` のパス）
-2. プロジェクトキャッシュ（`.glasp/access.json`）
-3. インタラクティブログイン（ブラウザでのログインを最大 5 分待ち、それを過ぎると失敗します）
+2. `GLASP_AUTH` 環境変数（`.clasprc.json` または `.glasp/access.json` の JSON の内容。CI のシークレットなど）
+3. プロジェクトキャッシュ（`.glasp/access.json`）
+4. インタラクティブログイン（ブラウザでのログインを最大 5 分待ち、それを過ぎると失敗します）
 
 ブラウザでのログインを待つ時間は `--login-timeout` で変えられます（デフォルトは 300 秒（5分）。上限は 1800 秒（30分）で、それより大きい値は警告を出して上限に切り詰めます）：
 
@@ -309,7 +310,7 @@ glasp convert --ts-to-gas src/main.ts  # 特定ファイルのみ変換
 ## 履歴
 
 ```bash
-glasp history                          # 全履歴を表示
+glasp history                          # 直近の履歴を表示（デフォルト: 20件）
 glasp history --limit 10               # 直近10件
 glasp history --status success         # ステータスでフィルタ
 glasp history --command push           # コマンドでフィルタ

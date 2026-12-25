@@ -1,7 +1,7 @@
 ---
 layout: default
 title: glasp - Google Apps Script CLI in Go
-description: glasp is a Go-based CLI tool for managing Google Apps Script projects, fully compatible 
+description: glasp is a Go-based CLI tool for managing Google Apps Script projects, fully compatible with clasp.
 ---
 
 # glasp
@@ -42,7 +42,7 @@ glasp login --auth ~/.clasprc.json
 glasp pull
 ```
 
-Installs to `~/.local/bin` by default. To change the install directory:
+Installs to `~/.local/bin` by default (`%LOCALAPPDATA%\glasp\bin` on Windows). To change the install directory (Linux / macOS):
 
 ```bash
 curl -fsSL https://takihito.github.io/glasp/install.sh | GLASP_INSTALL_DIR=/usr/local/bin sh
@@ -54,7 +54,8 @@ See [Installation](installation), [Usage](usage), and [GitHub Actions](github-ac
 
 ## Supply-Chain Security
 
-- Release binaries are signed with [cosign](https://github.com/sigstore/cosign)
+- Release `checksums.txt` is signed with [cosign](https://github.com/sigstore/cosign) (keyless)
+- [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) for every release archive and binary (`gh attestation verify`)
 - [SLSA Level 3](https://slsa.dev/) provenance attached to releases
 - [https://socket.dev/](https://socket.dev/) for dependency analysis and monitoring
 - [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/takihito/glasp) published

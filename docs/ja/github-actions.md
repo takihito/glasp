@@ -25,7 +25,7 @@ glasp はシングルバイナリの Go 製ツールであるため、GitHub Act
 
 | 入力 | 必須 | デフォルト | 説明 |
 |------|------|-----------|------|
-| `version` | いいえ | 最新版 | インストールする glasp のバージョン（例: `v0.2.7`）。省略すると最新リリースを使用します。 |
+| `version` | いいえ | 最新版 | インストールする glasp のバージョン（例: `v1.0.0`）。省略すると最新リリースを使用します。 |
 | `auth` | いいえ | | `.clasprc.json` の JSON 内容。repository secret を指定します。設定すると後続のステップで `GLASP_AUTH` 環境変数として使用できます。 |
 | `working-directory` | いいえ | | `.clasp.json` が置かれているディレクトリ（ワークスペースルートからの相対パス）。設定すると `GLASP_DIR` 環境変数にエクスポートされ、後続のすべての `glasp` コマンドがそのディレクトリで実行されます。 |
 | `client-id` | いいえ | | OAuth2 クライアント ID。repository secret を指定します。設定すると `GLASP_CLIENT_ID` 環境変数にエクスポートされます。`client-secret` と同時に指定する必要があります。 |
@@ -70,9 +70,9 @@ export GLASP_AUTH=$(cat ~/.clasprc.json) && glasp push # clasp login の場合
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: takihito/glasp@v0.5.0
+  - uses: takihito/glasp@v1.0.0
     with:
-      version: 'v0.5.0'
+      version: 'v1.0.0'
 {% raw %}
       auth: '${{ secrets.GLASP_AUTH }}'  # 登録したシークレットを指定しglaspに認証情報を渡す
 {% endraw %}
@@ -96,9 +96,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
   
-      - uses: takihito/glasp@v0.5.0
+      - uses: takihito/glasp@v1.0.0
         with:
-          version: 'v0.5.0'
+          version: 'v1.0.0'
 {% raw %}
           auth: '${{ secrets.GLASP_AUTH }}'  # 登録したシークレットを指定しglaspに認証情報を渡す
 {% endraw %}
@@ -122,9 +122,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: takihito/glasp@v0.5.0
+      - uses: takihito/glasp@v1.0.0
         with:
-          version: 'v0.5.0'
+          version: 'v1.0.0'
 {% raw %}
           auth: '${{ secrets.GLASP_AUTH }}'  # 登録したシークレットを指定
 {% endraw %}
@@ -136,14 +136,14 @@ jobs:
         run: glasp create-deployment --description "Deploy from CI"
 ```
 
-### プロジェクト
+### TypeScript プロジェクト
 
-glasp は`.clasp.json`の設定に従って`.ts` ファイルを自動検出し、push 前に esbuild でトランスパイルします。追加設定は不要です：
+glasp は `.ts` ファイルを自動検出し、`.clasp.json` の `fileExtension` の設定に関係なく、push 前に esbuild でトランスパイルします。追加設定は不要です：
 
 ```yaml
-- uses: takihito/glasp@v0.5.0
+- uses: takihito/glasp@v1.0.0
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 {% raw %}
     auth: '${{ secrets.GLASP_AUTH }}'
     working-directory: 'apps-script/dir' # .clasp.json があるディレクトリ / 省略した場合はワークスペースルートが使用されます
@@ -165,6 +165,8 @@ glasp は`.clasp.json`の設定に従って`.ts` ファイルを自動検出し�
 
 `GLASP_AUTH` にセットする値は、`glasp login` 後の `.glasp/access.json` または `clasp login` 後の `~/.clasprc.json` の JSON 内容を repository secret にコピーしたものです。
 
+CI では `GLASP_NON_INTERACTIVE=1`（または `--non-interactive`）も指定してください。認証情報がない、または期限切れのときに、誰も完了できないブラウザでのログインを待たず、すぐに失敗します。
+
 `client-id` と `client-secret` を設定すると、`GLASP_CLIENT_ID` と `GLASP_CLIENT_SECRET` もエクスポートされ、glasp の OAuth フローでビルド時埋め込みのデフォルト認証情報の代わりにカスタムクレデンシャルを使用できます。
 
 ## セキュリティ上の注意
@@ -175,9 +177,9 @@ glasp は`.clasp.json`の設定に従って`.ts` ファイルを自動検出し�
 - **後続のステップから見える**: `auth` 入力は `GITHUB_ENV` 経由で `GLASP_AUTH` をエクスポートするため、同じジョブの後続のステップ（サードパーティの Action を含む）はすべて値を読めます。どの方法で渡す場合も、secret を使うジョブのステップはすべて信頼できるものである必要があります。意図しない露出を減らすには、`auth` を指定せず、glasp を実行するステップにだけ secret を渡します（この方法では上記の値ごとの伏せ字登録は行われません。glasp 自体は認証情報を出力しません）。ただし、これで信頼できないステップが安全になるわけではありません。たとえばそのようなステップは、`runner.temp` にインストールされた glasp のバイナリを差し替え、glasp の実行時に認証情報を盗めます。信頼できないコードは、新しい GitHub ホストランナーで動く別のジョブで実行してください。glasp のステップにだけ secret を渡す例は次のとおりです。
 
   ```yaml
-  - uses: takihito/glasp@v0.5.0
+  - uses: takihito/glasp@v1.0.0
     with:
-      version: 'v0.5.0'
+      version: 'v1.0.0'
   - name: Apps Script に push
     run: glasp push
     env:
@@ -197,9 +199,9 @@ glasp は`.clasp.json`の設定に従って`.ts` ファイルを自動検出し�
 `.clasp.json` がサブディレクトリにある場合（モノレポ構成など）、`working-directory` input を使います：
 
 ```yaml
-- uses: takihito/glasp@v0.5.0
+- uses: takihito/glasp@v1.0.0
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 {% raw %}
     auth: '${{ secrets.GLASP_AUTH }}'
 {% endraw %}
@@ -224,9 +226,9 @@ glasp は`.clasp.json`の設定に従って`.ts` ファイルを自動検出し�
 再現性のあるワークフローのために、バージョンを明示的に指定することを推奨します：
 
 ```yaml
-- uses: takihito/glasp@v0.5.0   # 推奨: リリースタグで固定
+- uses: takihito/glasp@v1.0.0   # 推奨: リリースタグで固定
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 ```
 
 
@@ -235,7 +237,7 @@ GitHub Release の artifact は immutable（変更不可）であるため、`ve
 より厳密なサプライチェーン管理が必要な場合は、コミット SHA で Action 自体を固定することもできます：
 
 ```yaml
-- uses: takihito/glasp@fe69b6400dd50345faf226f36e3acfac48c6c07c # v0.5.0
+- uses: takihito/glasp@3c79387b7dc8f46fbc4d7cc16211cf2dbd47c3b6 # v1.0.0
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 ```

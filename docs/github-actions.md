@@ -25,7 +25,7 @@ The biggest win is setup: clasp requires installing the `@google/clasp` npm pack
 
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
-| `version` | No | latest | glasp version to install (e.g. `v0.2.7`). Omit to use the latest release. |
+| `version` | No | latest | glasp version to install (e.g. `v1.0.0`). Omit to use the latest release. |
 | `auth` | No | | JSON content of `.clasprc.json`. Pass a repository secret here. When provided, sets the `GLASP_AUTH` environment variable for subsequent steps. |
 | `working-directory` | No | | Directory containing `.clasp.json`, relative to workspace root. When provided, sets the `GLASP_DIR` environment variable so that all subsequent `glasp` commands run from that directory. |
 | `client-id` | No | | OAuth2 client ID. Pass a repository secret here. When provided, sets the `GLASP_CLIENT_ID` environment variable. Must be set together with `client-secret`. |
@@ -69,9 +69,9 @@ Copy the entire JSON content of `.glasp/access.json` or `~/.clasprc.json` and ad
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: takihito/glasp@v0.5.0
+  - uses: takihito/glasp@v1.0.0
     with:
-      version: 'v0.5.0'
+      version: 'v1.0.0'
 {% raw %}
       auth: '${{ secrets.GLASP_AUTH }}'  # pass the registered secret to glasp
 {% endraw %}
@@ -95,9 +95,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: takihito/glasp@v0.5.0
+      - uses: takihito/glasp@v1.0.0
         with:
-          version: 'v0.5.0'
+          version: 'v1.0.0'
 {% raw %}
           auth: '${{ secrets.GLASP_AUTH }}'  # pass the registered secret to glasp
 {% endraw %}
@@ -121,9 +121,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: takihito/glasp@v0.5.0
+      - uses: takihito/glasp@v1.0.0
         with:
-          version: 'v0.5.0'
+          version: 'v1.0.0'
 {% raw %}
           auth: '${{ secrets.GLASP_AUTH }}'  # pass the registered secret
 {% endraw %}
@@ -135,14 +135,14 @@ jobs:
         run: glasp create-deployment --description "Deploy from CI"
 ```
 
-### Project
+### TypeScript projects
 
-glasp automatically detects `.ts` files according to your `.clasp.json` settings and transpiles them via esbuild before pushing. No additional configuration is needed:
+glasp automatically detects `.ts` files and transpiles them via esbuild before pushing, regardless of `fileExtension` in `.clasp.json`. No additional configuration is needed:
 
 ```yaml
-- uses: takihito/glasp@v0.5.0
+- uses: takihito/glasp@v1.0.0
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 {% raw %}
     auth: '${{ secrets.GLASP_AUTH }}'
     working-directory: 'apps-script/dir' # directory containing .clasp.json / workspace root is used if omitted
@@ -164,6 +164,8 @@ When `auth` is set, the action exports its value as the `GLASP_AUTH` environment
 
 To populate `GLASP_AUTH`, copy the JSON content of `.glasp/access.json` (from `glasp login`) or `~/.clasprc.json` (from `clasp login`) into a repository secret.
 
+In CI, also set `GLASP_NON_INTERACTIVE=1` (or pass `--non-interactive`) so that a missing or expired credential fails immediately instead of waiting for a browser login that nobody can complete.
+
 When `client-id` and `client-secret` are set, the action also exports `GLASP_CLIENT_ID` and `GLASP_CLIENT_SECRET`, allowing glasp's OAuth flow to use custom credentials instead of the built-in defaults.
 
 ## Security considerations
@@ -174,9 +176,9 @@ When `client-id` and `client-secret` are set, the action also exports `GLASP_CLI
 - **Visible to later steps**: The `auth` input exports `GLASP_AUTH` through `GITHUB_ENV`, so every later step in the same job, including third-party actions, can read it. Every step in a job that uses the secret must be trusted, however you pass it. To reduce accidental exposure, you can omit `auth` and pass the secret only to the steps that run glasp (the per-value masks above are not registered in this pattern; glasp itself never prints credentials). This does not make untrusted steps safe: such a step could, for example, replace the glasp binary installed under `runner.temp` and capture the credentials when glasp runs. Run untrusted code in a separate job on a fresh GitHub-hosted runner. Passing the secret only to the glasp step looks like this:
 
   ```yaml
-  - uses: takihito/glasp@v0.5.0
+  - uses: takihito/glasp@v1.0.0
     with:
-      version: 'v0.5.0'
+      version: 'v1.0.0'
   - name: Push to Apps Script
     run: glasp push
     env:
@@ -196,9 +198,9 @@ When `client-id` and `client-secret` are set, the action also exports `GLASP_CLI
 If your `.clasp.json` lives in a subdirectory (e.g. a monorepo), use the `working-directory` input:
 
 ```yaml
-- uses: takihito/glasp@v0.5.0
+- uses: takihito/glasp@v1.0.0
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 {% raw %}
     auth: '${{ secrets.GLASP_AUTH }}'
 {% endraw %}
@@ -223,9 +225,9 @@ You can also set it per-command with the `--dir` flag or the `GLASP_DIR` environ
 Specify an explicit version to make your workflow reproducible:
 
 ```yaml
-- uses: takihito/glasp@v0.5.0   # recommended: pin to a release tag
+- uses: takihito/glasp@v1.0.0   # recommended: pin to a release tag
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 ```
 
 GitHub Release artifacts are immutable, so pinning `version` guarantees the exact same binary is installed on every run.
@@ -233,7 +235,7 @@ GitHub Release artifacts are immutable, so pinning `version` guarantees the exac
 You can also pin the action itself by commit SHA for stricter supply-chain control:
 
 ```yaml
-- uses: takihito/glasp@fe69b6400dd50345faf226f36e3acfac48c6c07c # v0.5.0
+- uses: takihito/glasp@3c79387b7dc8f46fbc4d7cc16211cf2dbd47c3b6 # v1.0.0
   with:
-    version: 'v0.5.0'
+    version: 'v1.0.0'
 ```
