@@ -8,7 +8,7 @@ import (
 
 var (
 	// Version is the semantic version. Overridden at build time via ldflags.
-	Version = "v1.0.0"
+	Version = "v1.0.1"
 	// Commit is the git commit hash. Overridden at build time via ldflags.
 	Commit = "none"
 	// Date is the build date. Overridden at build time via ldflags.
