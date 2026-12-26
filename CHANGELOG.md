@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.0.1](https://github.com/takihito/glasp/compare/v1.0.0...v1.0.1) - 2026-12-26
+
+- docs: fix the docs site to match glasp v1.0.0 by @takihito in https://github.com/takihito/glasp/pull/263
+
 ## [v1.0.0](https://github.com/takihito/glasp/compare/v0.5.4...v1.0.0) - 2026-12-24
 
 - feat(run-function): add --result-only to print only the return value by @takihito in https://github.com/takihito/glasp/pull/249
