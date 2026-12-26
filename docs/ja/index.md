@@ -1,7 +1,7 @@
 ---
 layout: default
 title: glasp - Google Apps Script CLI in Go
-description: glasp is a Go-based CLI tool for managing Google Apps Script projects, fully compatible 
+description: glasp は Google Apps Script プロジェクトを管理する Go 製の CLI ツールです。clasp と互換性があります。
 ---
 
 # glasp
@@ -42,7 +42,7 @@ glasp login --auth ~/.clasprc.json
 glasp pull
 ```
 
-デフォルトでは `~/.local/bin` にインストールされます。変更する場合:
+デフォルトでは `~/.local/bin`（Windows は `%LOCALAPPDATA%\glasp\bin`）にインストールされます。変更する場合（Linux / macOS）:
 
 ```bash
 curl -fsSL https://takihito.github.io/glasp/install.sh | GLASP_INSTALL_DIR=/usr/local/bin sh
@@ -54,7 +54,8 @@ curl -fsSL https://takihito.github.io/glasp/install.sh | GLASP_INSTALL_DIR=/usr/
 
 ## Supply-Chain Security
 
-- リリースバイナリは [cosign](https://github.com/sigstore/cosign) で署名済み
+- リリースの `checksums.txt` を [cosign](https://github.com/sigstore/cosign) で署名（キーレス）
+- すべてのリリースアーカイブとバイナリに [GitHub の Artifact Attestations](https://docs.github.com/ja/actions/security-for-github-actions/using-artifact-attestations) を付与（`gh attestation verify` で検証できます）
 - [SLSA Level 3](https://slsa.dev/) の来歴証明 (provenance) を付与
 - [https://socket.dev/](https://socket.dev/) で依存関係の分析と監視を行っています
 - [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/takihito/glasp) でセキュリティスコアを公開しています

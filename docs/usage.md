@@ -123,8 +123,9 @@ Start using glasp immediately when migrating from clasp — no re-authentication
 ### Auth source priority
 
 1. `--auth` flag (path to `.clasprc.json`)
-2. Project cache (`.glasp/access.json`)
-3. Interactive login flow (waits up to 5 minutes for the browser, then fails)
+2. `GLASP_AUTH` environment variable (the JSON content of `.clasprc.json` or `.glasp/access.json`, e.g. from a CI secret)
+3. Project cache (`.glasp/access.json`)
+4. Interactive login flow (waits up to 5 minutes for the browser, then fails)
 
 Change the browser wait limit with `--login-timeout` (seconds; `0` = default 300s; maximum 1800s / 30 minutes, larger values are capped with a warning):
 
@@ -318,7 +319,7 @@ glasp convert --ts-to-gas src/main.ts  # Convert specific files
 ## History
 
 ```bash
-glasp history                          # Show all history
+glasp history                          # Show recent history (default: last 20)
 glasp history --limit 10               # Last 10 entries
 glasp history --status success         # Filter by status
 glasp history --command push           # Filter by command
